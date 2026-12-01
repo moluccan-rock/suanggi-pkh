@@ -3439,6 +3439,29 @@ function prosesTgGerbang(){
 }
 
 /* Setelah daftar / ajukan perpanjangan: tampilkan tombol Telegram lalu pantau apakah sudah ditekan Start */
+/* QR Telegram: dipindai dari HP lain (mis. aplikasi dibuka di laptop) -> langsung membuka bot + kode tautan. Pustaka dimuat saat dibutuhkan. */
+function tampilkanQrTelegram_(prefix, link, url){
+  try{
+    var wadah = document.getElementById(prefix + 'Qr');
+    if(!wadah){
+      wadah = document.createElement('div'); wadah.id = prefix + 'Qr';
+      wadah.style.cssText = 'text-align:center;margin:10px 0 4px;';
+      link.parentNode.insertBefore(wadah, link.nextSibling);
+    }
+    var gambar = function(){
+      try{
+        var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+        wadah.innerHTML = '<div style="font-size:12px;opacity:.85;margin-bottom:6px;">atau <b>scan QR</b> ini dengan HP (kamera / Telegram)</div>' +
+          '<div style="display:inline-block;background:#fff;padding:8px;border-radius:10px;line-height:0;">' + q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }).replace('<svg ', '<svg style="width:168px;height:168px" ') + '</div>';
+      }catch(e){ wadah.innerHTML = ''; }
+    };
+    if(window.qrcode){ gambar(); return; }
+    __loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', 7000)
+      .then(gambar)
+      .catch(function(){ return __loadScriptOnce('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js', 7000).then(gambar); })
+      .catch(function(){});
+  }catch(e){}
+}
 function siapkanTautanTelegram_(prefix, res){
   var kotak = document.getElementById(prefix + 'Box');
   var link = document.getElementById(prefix + 'Link');
@@ -3446,6 +3469,7 @@ function siapkanTautanTelegram_(prefix, res){
   if(!res || !res.telegramLink){ return; }
   if(kotak) kotak.style.display = 'block';
   link.href = res.telegramLink;
+  tampilkanQrTelegram_(prefix, link, res.telegramLink);
   st.className = 'tg-status';
   st.innerHTML = 'Tekan tombol di atas, lalu tekan <b>Start</b> di Telegram.';
   hentikanPollTelegram_();
