@@ -437,22 +437,26 @@ function prosesRegistrasi(){
   if(email && !/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(email)){
     errBox.textContent = 'Format email tidak valid (boleh dikosongkan).';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
   if(!setuju){
     errBox.textContent = 'Centang persetujuan menerima notifikasi — token dan info akun dikirim lewat Telegram/email.';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
   if(!nip || !hp || !nama){
     errBox.textContent = 'Nama, NIP, dan No. WhatsApp/Telegram wajib diisi.';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
   nip = nip.replace(/\s+/g, '');
   if(!/^\d{18}$/.test(nip)){
     errBox.textContent = 'NIP harus tepat 18 angka (tanpa spasi atau tanda baca). Sekarang terisi ' + nip.length + ' karakter.';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
 
@@ -461,13 +465,21 @@ function prosesRegistrasi(){
   if(!regProv){
     errBox.textContent = 'Pilih Provinsi wilayah kerja Anda.';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
   if(regKab.length < 3){
     errBox.textContent = 'Isi Kabupaten/Kota wilayah kerja Anda (minimal 3 huruf).';
     errBox.style.display = 'block';
+    try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
     return;
   }
+  if(window.__sedangDaftar) return;
+  window.__sedangDaftar = true;
+  var btnD = document.getElementById('btnDaftar'), teksD = btnD ? btnD.innerHTML : 'Daftar';
+  if(btnD){ btnD.disabled = true; btnD.style.opacity = '.85'; btnD.innerHTML = '<span style="display:inline-block;width:16px;height:16px;border:3px solid rgba(32,24,10,.25);border-top-color:#20180a;border-radius:50%;animation:spin .7s linear infinite;margin-right:8px;vertical-align:-3px"></span>Mendaftar…'; }
+  errBox.style.display = 'none';
+  var selesaiD = function(){ window.__sedangDaftar = false; if(btnD){ btnD.disabled = false; btnD.style.opacity = ''; btnD.innerHTML = teksD; } };
   panggilAPI('daftarUser', { nama: nama, nip: nip, noWa: hp, jumlahHariDiminta: 1, email: email, setuju: true, provinsi: regProv, kabkota: regKab }).then(function(res){
       if(res.status === 'success'){
         document.getElementById('registerForm').style.display = 'none';
@@ -476,10 +488,14 @@ function prosesRegistrasi(){
       } else {
         errBox.textContent = res.message;
         errBox.style.display = 'block';
+        try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
       }
+      selesaiD();
     }).catch(function(err){
       errBox.textContent = 'Gagal terhubung ke server: ' + err.message;
       errBox.style.display = 'block';
+      try{ errBox.scrollIntoView({ behavior:'smooth', block:'center' }); }catch(e){}
+      selesaiD();
     });
 }
 
