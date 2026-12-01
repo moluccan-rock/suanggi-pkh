@@ -7,18 +7,25 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbzMrFmI42amIs7kpqb5qxf3
 /* Aksi yang aman diulang otomatis bila koneksi terputus di tengah jalan (hasilnya sama walau terkirim dua kali). */
 var AKSI_AMAN_ULANG = { simpanWilayah:1, telegramCek:1, loginDenganToken:1, telegramKodeGerbang:1, ambilDataJabatan:1, telegramStatus:1 };
 async function panggilAPI(action, data) {
-  var percobaan = AKSI_AMAN_ULANG[action] ? 3 : 1, galat = null;
-  for(var i = 0; i < percobaan; i++){
+  var percobaan = AKSI_AMAN_ULANG[action] ? 3 : 1, galat = null, salahGet = false;
+  for(var i = 0; i < 3; i++){
     try {
       const res = await fetch(GAS_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // WAJIB text/plain — hindari CORS preflight yang diblok GAS
         body: JSON.stringify({ action, ...data })
       });
-      return await res.json();
+      const hasil = await res.json();
+      // "Gunakan POST..." = permintaan sampai ke server sebagai GET (jaringan/proxy/VPN), data BELUM diproses -> aman diulang untuk aksi apa pun
+      if(hasil && typeof hasil.message === 'string' && hasil.message.indexOf('Gunakan POST') === 0){
+        salahGet = true;
+        if(i < 2){ await new Promise(function(r){ setTimeout(r, 900 * (i + 1)); }); continue; }
+        return { status: 'error', success: false, message: 'Koneksi Anda mengubah permintaan sehingga tidak sampai ke server. Coba: matikan VPN/pemblokir iklan/mode hemat data, ganti ke data seluler atau Wi-Fi lain, atau buka lewat Chrome. Lalu tekan lagi.' };
+      }
+      return hasil;
     } catch (err) {
       galat = err;
-      if(i < percobaan - 1) await new Promise(function(r){ setTimeout(r, 1200 * (i + 1)); });
+      if(i < percobaan - 1) await new Promise(function(r){ setTimeout(r, 1200 * (i + 1)); }); else break;
     }
   }
   var offline = (typeof navigator !== 'undefined' && navigator.onLine === false);
