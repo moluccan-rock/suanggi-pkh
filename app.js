@@ -5,7 +5,7 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbzMrFmI42amIs7kpqb5qxf3mgERlHS68IqR7iOUK_eacJtH29SV2A-jLqMpWXcqm6MiVg/exec';
 
 /* Aksi yang aman diulang otomatis bila koneksi terputus di tengah jalan (hasilnya sama walau terkirim dua kali). */
-var AKSI_AMAN_ULANG = { simpanWilayah:1, telegramCek:1, loginDenganToken:1, telegramKodeGerbang:1, ambilDataJabatan:1, telegramStatus:1 };
+var AKSI_AMAN_ULANG = { simpanWilayah:1, telegramCek:1, loginDenganToken:1, telegramKodeGerbang:1, ambilDataJabatan:1, telegramStatus:1, sempurnakanDenganAI:1 };
 async function panggilAPI(action, data) {
   var percobaan = AKSI_AMAN_ULANG[action] ? 3 : 1, galat = null, salahGet = false;
   for(var i = 0; i < 3; i++){
@@ -294,6 +294,15 @@ function cekStatusLogin(){
     var inputToken = document.getElementById('loginToken');
     if(inputToken) inputToken.focus();
   }
+  // Halaman termuat ulang di tengah pemakaian (bukan logout/idle)? Masuk lagi otomatis dari sesi tab.
+  try{
+    var st = JSON.parse(sessionStorage.getItem(KUNCI_SESI_TAB) || 'null');
+    if(st && st.nip && st.token && Date.now() - (st.ts || 0) < BATAS_IDLE_MS){
+      document.getElementById('loginNip').value = st.nip;
+      document.getElementById('loginToken').value = st.token;
+      prosesLoginToken();
+    } else if(st){ hapusSesiTab_(); }
+  }catch(e){}
 }
 
 function tampilkanFormLogin(){
@@ -406,14 +415,17 @@ function prosesLoginToken(){
         currentUser.token = token;
         if(res.jabatanData){ window.__jabatanDariLogin = { data: res.jabatanData, meta: res.jabatanMeta || {} }; }
         simpanPenandaPerangkat_({ nip: nip, tg: !!currentUser.telegramTerhubung, gratis: !!(currentUser.gratis || currentUser.selaluAktif), exp: currentUser.tanggalExpired || '', habis: false });
+        simpanSesiTab_();
         SafeStorage.set('suanggi_login', JSON.stringify({ nip: nip, ts: Date.now() })); // token SENGAJA tidak disimpan (lihat catatan keamanan di cekStatusLogin)
         // Bola tetap memantul; gerbang login baru ditutup setelah daftar jabatan selesai dimuat.
         masukKeAplikasi(true);
       } else if(res.status === 'expired'){
+        hapusSesiTab_();
         simpanPenandaPerangkat_({ nip: nip, tg: !!(res.data && res.data.telegramTerhubung), gratis: false, exp: '', habis: true });
         sedangLogin = false; tampilBolaLogin(false, true);
         tampilkanFormPerpanjangan(res.data.nip, res.data.nama, res.message, res.data.bayarAktif);
       } else {
+        hapusSesiTab_();
         sedangLogin = false; tampilBolaLogin(false);
         errBox.textContent = res.message;
         errBox.style.display = 'block';
@@ -640,7 +652,7 @@ function mulaiPantauKedaluwarsaToken(){
 function akhiriMasaAktif_(){
   if(!currentUser) return;
   clearInterval(timerCekExpired); clearInterval(timerSinkronAkun);
-  SafeStorage.remove('suanggi_login');
+  SafeStorage.remove('suanggi_login'); hapusSesiTab_();
   var nipUser = currentUser.nip, namaUser = currentUser.nama, trialHabis = !!currentUser.trial, bayarAktifUser = !!currentUser.bayarAktif;
   currentUser = null; terapkanTombolAdmin_(); tutupAdmin();
   document.body.classList.add('role-locked');
@@ -671,7 +683,14 @@ function sinkronAkun_(){
         if(typeof kopKabar_ === 'function') kopKabar_('Masa aktif akunmu diperbarui oleh admin ✔', false);
       }
     } else if(res && (res.expired || res.tidakAktif)){
-      akhiriMasaAktif_();
+      // Jangan langsung keluar: pastikan sekali lagi (menghindari salah baca sesaat saat Sheet sedang diedit/dikunci)
+      var tokenCek = currentUser.token;
+      setTimeout(function(){
+        if(!currentUser || currentUser.nip !== nip) return;
+        panggilAPI('statusAkun', { nip: nip, token: tokenCek }).then(function(r2){
+          if(currentUser && currentUser.nip === nip && r2 && (r2.expired || r2.tidakAktif)) akhiriMasaAktif_();
+        }).catch(function(){});
+      }, 4000);
     }
   }).catch(function(){ sedangSinkron = false; });
 }
@@ -684,23 +703,39 @@ document.addEventListener('visibilitychange', function(){
 });
 
 /* =================== LOGOUT & AUTO-LOGOUT KARENA TIDAK AKTIF =================== */
-var BATAS_IDLE_MS = 30 * 60 * 1000; // 30 menit tanpa aktivitas -> otomatis keluar
-var timerIdle = null;
+var BATAS_IDLE_MS = 3 * 60 * 60 * 1000; // 3 jam tanpa aktivitas -> otomatis keluar (diukur dengan jam, jadi tidak meleset saat tab di latar belakang)
+var timerIdle = null, terakhirAktif = Date.now(), idleTerpasang = false, simpanTsTerakhir = 0;
+
+/* Sesi tab (sessionStorage): bila halaman termuat ulang sendiri (HP membuang tab di latar belakang, tarik-untuk-segarkan,
+   browser dalam-aplikasi), pengguna otomatis masuk lagi tanpa mengetik token. Hilang saat tab/browser ditutup & saat logout. */
+var KUNCI_SESI_TAB = 'suanggi_sesi_tab';
+function simpanSesiTab_(){
+  try{ if(currentUser && currentUser.nip && currentUser.token) sessionStorage.setItem(KUNCI_SESI_TAB, JSON.stringify({ nip: currentUser.nip, token: currentUser.token, ts: Date.now() })); }catch(e){}
+}
+function hapusSesiTab_(){ try{ sessionStorage.removeItem(KUNCI_SESI_TAB); }catch(e){} }
 
 function mulaiPantauIdle(){
-  resetTimerIdle();
-  ['mousemove','keydown','click','touchstart','scroll','wheel'].forEach(function(evt){
-    document.addEventListener(evt, resetTimerIdle, { passive: true });
+  terakhirAktif = Date.now();
+  if(idleTerpasang) return; idleTerpasang = true;
+  ['mousemove','keydown','click','touchstart','pointerdown','input','focusin','scroll','wheel'].forEach(function(evt){
+    document.addEventListener(evt, resetTimerIdle, { passive: true, capture: true });
   });
+  setInterval(cekIdle_, 60000);
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) cekIdle_(); });
 }
 function resetTimerIdle(){
   if(!currentUser) return; // hanya berlaku selagi ada sesi login aktif
-  clearTimeout(timerIdle);
-  timerIdle = setTimeout(function(){ handleLogout(true); }, BATAS_IDLE_MS);
+  terakhirAktif = Date.now();
+  if(terakhirAktif - simpanTsTerakhir > 60000){ simpanTsTerakhir = terakhirAktif; simpanSesiTab_(); }
+}
+function cekIdle_(){
+  if(!currentUser) return;
+  if(typeof aiPopSedangProses !== 'undefined' && aiPopSedangProses){ terakhirAktif = Date.now(); return; } // jangan putus saat AI sedang bekerja
+  if(Date.now() - terakhirAktif > BATAS_IDLE_MS) handleLogout(true);
 }
 
 function handleLogout(otomatis){
-  clearTimeout(timerIdle);
+  clearTimeout(timerIdle); hapusSesiTab_();
   clearInterval(timerCekExpired); clearInterval(timerSinkronAkun);
   SafeStorage.remove('suanggi_login');
   currentUser = null; terapkanTombolAdmin_(); tutupAdmin();
@@ -747,7 +782,7 @@ function handleLogout(otomatis){
 
   if(otomatis){
     var errBox = document.getElementById('loginError');
-    errBox.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 30 menit. Silakan login kembali.';
+    errBox.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 3 jam. Silakan login kembali.';
     errBox.style.display = 'block';
   }
   // Bersih total: lupakan isian yang diingat perangkat (P2K2) lalu muat ulang halaman (di GitHub Pages reload aman),
@@ -760,7 +795,7 @@ function handleLogout(otomatis){
   var ada = false; try{ ada = sessionStorage.getItem('suanggi_pesan_sesi') === '1'; sessionStorage.removeItem('suanggi_pesan_sesi'); }catch(e){}
   if(!ada) return;
   var eb = document.getElementById('loginError');
-  if(eb){ eb.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 30 menit. Silakan login kembali.'; eb.style.display = 'block'; }
+  if(eb){ eb.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 3 jam. Silakan login kembali.'; eb.style.display = 'block'; }
 })();
 document.getElementById('btnLogoutFloating').addEventListener('click', function(){
   handleLogout(false);
@@ -808,6 +843,17 @@ function tutupPaywall(){
 /* Wrapper panggilan AI dengan pengecekan & pemotongan kredit, dikunci berdasarkan NIP.
    Kredit dikembalikan otomatis (refund) jika panggilan AI ke server gagal. */
 async function callClaudeAI_withCredit(prompt){
+  try{ return await callClaudeAI_sekali(prompt); }
+  catch(err){
+    // Gangguan sementara penyedia AI / hasil kosong: ulangi otomatis sekali (kuota tidak terpotong untuk percobaan yang gagal)
+    if(err && /sibuk|bermasalah|tidak mengembalikan|kehabisan jatah|terputus|Koneksi/i.test(String(err.message || ''))){
+      await new Promise(function(r){ setTimeout(r, 2000); });
+      return await callClaudeAI_sekali(prompt);
+    }
+    throw err;
+  }
+}
+async function callClaudeAI_sekali(prompt){
   if(!currentUser || !currentUser.nip || !currentUser.token){
     throw new Error('Anda belum login. Silakan login kembali.');
   }
@@ -820,8 +866,10 @@ async function callClaudeAI_withCredit(prompt){
       if(res && typeof res === 'object' && res.success === false){
         if(res.perluTraktir){ aiPopTutup(); bukaTrialAi(true); }
         reject(new Error(res.message || 'Permintaan AI gagal.'));
-      } else {
+      } else if(typeof res === 'string' && res.trim()){
         resolve(res);
+      } else {
+        reject(new Error((res && res.message) || 'AI tidak mengembalikan teks.'));
       }
     }).catch(function(err){ reject(new Error(err && err.message ? err.message : 'Permintaan AI gagal.')); });
   });
@@ -2491,9 +2539,12 @@ async function aiJalankan(prompt, ikutC, peta){
   teks = String(teks || '').trim();
   var b = teks, c = '';
   if(ikutC){
-    var idx = teks.indexOf(AI_PENANDA_HASIL);
-    if(idx >= 0){ b = teks.slice(0, idx).trim(); c = teks.slice(idx + AI_PENANDA_HASIL.length).trim(); }
+    var mm = /={3,}\s*HASIL\s*={3,}/i.exec(teks);   // toleran: jarak/huruf kecil/jumlah tanda sama dengan berbeda
+    if(mm){ b = teks.slice(0, mm.index).trim(); c = teks.slice(mm.index + mm[0].length).trim(); }
   }
+  var bersih = function(t){ return String(t || '').replace(/^\s*#+\s.*$/gm, '').replace(/\*\*|__/g, '').replace(/^\s*[-*]\s+/gm, '').trim(); };
+  b = bersih(b); c = bersih(c);
+  if(!b) throw new Error('AI mengembalikan jawaban kosong. Tekan "Buat Uraian" sekali lagi.');
   var peringatan = [];
   if(peta && (peta.nama.length || peta.nik.length)){
     b = aiPulihkan(b, peta); c = aiPulihkan(c, peta);
