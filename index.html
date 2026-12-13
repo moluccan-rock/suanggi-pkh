@@ -141,6 +141,7 @@
         <p class="gerbang-tanya">Sudah punya token?</p>
         <button type="button" class="btn-gerbang-alt btn-gerbang-utama" onclick="tampilkanFormLogin()">🔑 Masuk dengan Token</button>
         <button type="button" class="btn-gerbang-alt" onclick="bukaHarga()">☕ Lihat Paket dan Harga</button>
+        <button type="button" class="btn-gerbang-alt btn-panduan" onclick="bukaPanduan('pakai')">📖 Cara Pakai &amp; Cara Traktir</button>
       </div>
     </div>
 
@@ -170,6 +171,7 @@
           <button type="button" class="btn btn-gold" style="width:100%; justify-content:center;" onclick="bukaBayar(true,'',90)">☕ Perpanjang 90 hari <span style="font-weight:500;">(paling hemat)</span></button>
         </div>
         <p style="text-align:center; margin:0 0 6px; font-size:12px;"><a href="javascript:void(0)" onclick="bukaHarga()" style="color:#fde68a; font-weight:600;">Lihat Paket dan Harga</a></p>
+        <p style="text-align:center; margin:0 0 6px; font-size:12px;"><a href="javascript:void(0)" onclick="bukaPanduan('pakai')" style="color:#fde68a; font-weight:600;">📖 Cara Pakai &amp; Cara Traktir</a></p>
       </div>
       <!-- Cadangan (hanya muncul bila Traktir Ngopi sedang ditutup): ajukan akses lewat admin -->
       <div id="perpGratisBox" style="display:none;">
@@ -220,6 +222,33 @@
 </div>
 
 <!-- ===================== PAKET DAN HARGA (publik) ===================== -->
+<!-- Panduan singkat: Cara Pakai & Cara Traktir Ngopi -->
+<div id="panduanOverlay" class="harga-overlay" style="display:none;" onclick="if(event.target===this)tutupPanduan()">
+  <div class="harga-card" role="dialog" aria-modal="true" aria-labelledby="panduanJudul">
+    <button type="button" class="harga-x" onclick="tutupPanduan()" aria-label="Tutup">×</button>
+    <h2 id="panduanJudul">📖 Panduan Singkat</h2>
+    <div class="panduan-tab" role="tablist">
+      <button type="button" id="pdTabPakai" role="tab" onclick="bukaPanduan('pakai')">Cara Pakai</button>
+      <button type="button" id="pdTabTraktir" role="tab" onclick="bukaPanduan('traktir')">Cara Traktir Ngopi</button>
+    </div>
+    <ol id="pdPakai" class="panduan-list">
+      <li><b>Daftar</b>, lalu tekan <b>Hubungkan Telegram</b> (satu ketukan atau scan QR). Token dikirim otomatis ke Telegram Anda.</li>
+      <li><b>Masuk</b> dengan NIP dan token.</li>
+      <li>Pilih <b>Jabatan</b>, lalu <b>RHK dan Rencana Aksi</b>.</li>
+      <li>Isi data kegiatan dan unggah foto dokumentasi. Mau dibantu merangkai kalimat? Tekan <b>Sempurnakan Uraian</b>.</li>
+      <li>Lihat pratinjau, lalu <b>Cetak atau Unduh PDF</b>.</li>
+    </ol>
+    <ol id="pdTraktir" class="panduan-list" style="display:none;">
+      <li>Tekan <b>Lihat Paket dan Harga</b>, isi <b>NIP</b>, lalu pilih paket: 7 hari <b>Rp7.000</b>, 30 hari <b>Rp25.000</b>, atau 90 hari <b>Rp65.000</b>.</li>
+      <li><b>Scan QRIS</b>, lalu ketik nominal <b>persis</b> seperti yang tertulis (tiga angka terakhir adalah kode unik Anda).</li>
+      <li>Setelah transfer, lampirkan <b>foto bukti</b> lalu tekan <b>Saya sudah traktir</b>.</li>
+      <li>Admin mencocokkan, lalu masa aktif bertambah. Kabarnya dikirim lewat Telegram.</li>
+    </ol>
+    <p class="panduan-catatan" id="pdCatatan">🎁 Akun baru dapat coba gratis 24 jam. Butuh panduan di Telegram? Ketik <b>/carapakai</b> atau <b>/caratraktir</b> di bot.</p>
+    <button type="button" id="pdAksi" class="btn btn-gold" style="width:100%; justify-content:center;" onclick="panduanAksi_()">Mengerti</button>
+  </div>
+</div>
+
 <div id="hargaOverlay" class="harga-overlay" style="display:none;" onclick="if(event.target===this)tutupHarga()">
   <div class="harga-card" role="dialog" aria-modal="true" aria-labelledby="hargaJudul">
     <button type="button" class="harga-x" onclick="tutupHarga()" aria-label="Tutup">×</button>

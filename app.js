@@ -3440,6 +3440,25 @@ function lanjutBayarDariHarga(){
   tutupHarga();
   bukaBayar(false, nip, hari);
 }
+/* Panduan singkat: dua tab, tanpa pindah halaman */
+function bukaPanduan(tab){
+  var t = tab === 'traktir';
+  document.getElementById('pdPakai').style.display = t ? 'none' : '';
+  document.getElementById('pdTraktir').style.display = t ? '' : 'none';
+  document.getElementById('pdTabPakai').classList.toggle('aktif', !t);
+  document.getElementById('pdTabTraktir').classList.toggle('aktif', t);
+  document.getElementById('pdTabPakai').setAttribute('aria-selected', String(!t));
+  document.getElementById('pdTabTraktir').setAttribute('aria-selected', String(t));
+  document.getElementById('pdAksi').textContent = t ? '☕ Lihat Paket dan Harga' : 'Mengerti';
+  document.getElementById('pdAksi').dataset.tab = t ? 'traktir' : 'pakai';
+  document.getElementById('panduanOverlay').style.display = 'flex';
+}
+function tutupPanduan(){ var o = document.getElementById('panduanOverlay'); if(o) o.style.display = 'none'; }
+function panduanAksi_(){
+  var t = document.getElementById('pdAksi').dataset.tab === 'traktir';
+  tutupPanduan();
+  if(t) bukaHarga();
+}
 function tutupHarga(){ var o = document.getElementById('hargaOverlay'); if(o) o.style.display = 'none'; }
 
 var timerPollTelegram = null;
