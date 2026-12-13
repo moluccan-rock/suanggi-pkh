@@ -94,6 +94,7 @@
       <button class="btn btn-gold" id="btnLoginMasuk" style="width:100%; justify-content:center;" onclick="prosesLoginToken()">Masuk</button>
       <!-- Gerbang ringkas: tombol yang relevan saja di luar; sisanya dilipat di bawah satu tombol Bantuan -->
       <div class="gerbang-pilih" id="gerbangPilih">
+        <button type="button" class="btn-gerbang-alt btn-panduan-utama" id="gPanduanLuar" onclick="bukaPanduan('pakai')">📖 Baca dulu: Cara Pakai &amp; Cara Traktir</button>
         <button type="button" class="btn-gerbang-alt btn-gerbang-utama" id="gDaftarLuar" onclick="tampilkanFormDaftar()">📝 Daftar Akun Baru (gratis 24 jam)</button>
         <button type="button" class="btn btn-gold" id="gTraktirLuar" style="display:none; width:100%; justify-content:center; margin:0 0 8px;" onclick="bukaHarga()">☕ Traktir Ngopi untuk perpanjang</button>
         <button type="button" class="btn-gerbang-alt btn-gerbang-bantuan" id="btnBantuanGerbang" aria-expanded="false" aria-controls="gerbangBantuan" onclick="toggleBantuanGerbang()">🛟 Bantuan <span id="bantuanPanah" aria-hidden="true">▾</span></button>
@@ -223,7 +224,7 @@
 
 <!-- ===================== PAKET DAN HARGA (publik) ===================== -->
 <!-- Panduan singkat: Cara Pakai & Cara Traktir Ngopi -->
-<div id="panduanOverlay" class="harga-overlay" style="display:none;" onclick="if(event.target===this)tutupPanduan()">
+<div id="panduanOverlay" class="harga-overlay" style="display:none; z-index:10050;" onclick="if(event.target===this)tutupPanduan()">
   <div class="harga-card" role="dialog" aria-modal="true" aria-labelledby="panduanJudul">
     <button type="button" class="harga-x" onclick="tutupPanduan()" aria-label="Tutup">×</button>
     <h2 id="panduanJudul">📖 Panduan Singkat</h2>
@@ -254,6 +255,7 @@
     <button type="button" class="harga-x" onclick="tutupHarga()" aria-label="Tutup">×</button>
     <h2 id="hargaJudul">☕ Paket dan Harga</h2>
     <p class="harga-sub">Pakai Suanggi PKH itu murah — cukup traktir ngopi. Harga jelas, tanpa biaya tersembunyi.</p>
+    <button type="button" class="panduan-tautan" onclick="bukaPanduan('traktir')">📖 Bingung caranya? Baca langkah traktir ngopi</button>
     <div class="harga-trial">🎁 <b>Coba gratis 24 jam</b> untuk akun baru (tanpa Sempurnakan Uraian). Dihitung sejak login pertama.</div>
     <div class="harga-grid">
       <button type="button" class="harga-item" data-hari="7" onclick="pilihHarga(7)">
@@ -330,6 +332,7 @@
     <button type="button" class="harga-x" onclick="tutupBayar()" aria-label="Tutup">×</button>
     <h2 id="bayarJudul">☕ Traktir Ngopi</h2>
     <p class="harga-sub" id="bayarSub">Memuat...</p>
+    <button type="button" class="panduan-tautan" onclick="bukaPanduan('traktir')">📖 Lihat langkah-langkahnya</button>
     <div id="bayarHpBox" style="display:none; margin:0 0 12px;">
       <input type="tel" id="bayarHp" inputmode="tel" autocomplete="tel" placeholder="No. HP terdaftar, cth. 08123456789" style="width:100%; padding:10px; border:1px solid #d1d5db; border-radius:8px; box-sizing:border-box; font:inherit;" onkeydown="if(event.key==='Enter'){event.preventDefault();lanjutBayarHp_();}">
       <div id="bayarHpErr" style="color:#b91c1c; font-size:12px; min-height:16px; margin:6px 0 8px;"></div>
