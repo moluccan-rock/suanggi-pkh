@@ -674,6 +674,23 @@ function sinkronAkun_(){
     if(!currentUser || currentUser.nip !== nip) return;
     if(res && res.status === 'success' && res.data){
       var d = res.data, berubah = (currentUser.tanggalExpired || '') !== (d.tanggalExpired || '') || !!currentUser.gratis !== !!d.gratis || !!currentUser.trial !== !!d.trial;
+      // Data diri yang diubah admin di Sheet (NIP / Nama / No. HP) ikut berganti di aplikasi
+      var diriBerubah = false;
+      if(d.nip && String(d.nip) !== String(currentUser.nip)){
+        try{ var kLama = SafeStorage.get(KOP_KEY_PREFIX + String(currentUser.nip)); if(kLama) SafeStorage.set(KOP_KEY_PREFIX + String(d.nip), kLama); }catch(e){}   // kop ikut pindah ke NIP baru
+        currentUser.nip = String(d.nip); diriBerubah = true;
+        try{ var fP = document.getElementById('f_nip'); if(fP && fP.readOnly){ fP.value = currentUser.nip; if(typeof state !== 'undefined') state.nip = currentUser.nip; } }catch(e){}
+      }
+      if(typeof d.nama === 'string' && d.nama && d.nama !== currentUser.nama){ currentUser.nama = d.nama; diriBerubah = true; }
+      if(typeof d.noWa === 'string' && d.noWa !== (currentUser.noWa || '')){ currentUser.noWa = d.noWa; diriBerubah = true; }
+      if(diriBerubah){
+        try{
+          var fN = document.getElementById('f_nama'); if(fN && fN.readOnly){ fN.value = currentUser.nama; if(typeof state !== 'undefined') state.nama = currentUser.nama; }
+          ['userNama','namaUserTampil','loginNamaUser'].forEach(function(id){ var e2 = document.getElementById(id); if(e2) e2.textContent = currentUser.nama; });
+          simpanSesiTab_();
+        }catch(e){}
+        if(typeof kopKabar_ === 'function') kopKabar_('Data dirimu diperbarui oleh admin ✔', false);
+      }
       currentUser.kredit = d.kredit; currentUser.tanggalExpired = d.tanggalExpired || '';
       currentUser.gratis = !!d.gratis; currentUser.selaluAktif = !!d.selaluAktif; currentUser.trial = !!d.trial;
       updateCreditBadge(); terapkanModeTrial_();
