@@ -824,6 +824,7 @@ document.getElementById('btnLogoutTop').addEventListener('click', function(){
 /* Badge menampilkan SISA HARI AKSES (Kredit = jumlah hari pakai), dihitung
    dari tanggal kedaluwarsa yang dikirim server — bukan lagi sisa kredit AI. */
 function updateCreditBadge(){
+  try{ if(typeof driveTombolHeader_ === 'function') driveTombolHeader_(); }catch(eD){}
   var badge = document.getElementById('creditBadge');
   if(!badge) return;
   if(currentUser && currentUser.gratis){
@@ -4095,18 +4096,64 @@ function driveKabarBuka_(teks, idFolder){
   el.style.display = 'block';
   clearTimeout(el.__t); el.__t = setTimeout(function(){ el.style.display = 'none'; }, 15000);
 }
-function driveTombolFolder_(){
-  var b = document.getElementById('driveBukaFolder'); if(!b) return;
-  var id = ''; try{ id = SafeStorage.get(driveKunciFolder_()) || ''; }catch(e){}
-  b.style.display = id ? 'inline-block' : 'none';
-  b.onclick = function(){ if(id) driveBukaFolder_(id); };
+function driveIdFolderTersimpan_(){ var id = ''; try{ id = SafeStorage.get(driveKunciFolder_()) || ''; }catch(e){} return id; }
+/* Tombol "Folder Drive" di header: tampil hanya jika fitur Drive tersedia untuk akun ini */
+function driveTombolHeader_(){
+  var b = document.getElementById('btnDriveFolder'); if(!b) return;
+  b.style.display = driveTersedia_() ? '' : 'none';
+  if(!b.__terpasang){ b.__terpasang = true; b.addEventListener('click', driveKlikHeader_); }
+}
+function driveKlikHeader_(){
+  if(!driveTersedia_()) return;
+  var id = driveIdFolderTersimpan_();
+  if(id){ driveBukaFolder_(id); return; }      // sudah pernah dibuat di perangkat ini
+  driveDialogFolder_();
+}
+/* Cari folder "SKP <tahun>"; belum ada -> buat bersama folder bulan berjalan. Mengembalikan id folder tahun. */
+function driveSiapkanFolderTahun_(){
+  var tahun = driveTahunIni_(), nama = 'SKP ' + tahun, idTahun;
+  return driveFolder_(nama, 'root').then(function(id){
+    idTahun = id;
+    var m = new Date().getMonth();
+    return driveFolder_(('0' + (m + 1)).slice(-2) + ' ' + DRIVE_BULAN[m], idTahun);
+  }).then(function(){ driveIngatFolder_(idTahun); return idTahun; });
+}
+function driveDialogFolder_(){
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
+    '<b style="font-size:16px;">📁 Folder laporan di Google Drive</b>' +
+    '<p style="margin:10px 0 6px;"><b>Fungsinya:</b> laporan PDF yang sudah jadi bisa tersimpan rapi di Google Drive milikmu sendiri, tersusun per tahun, bulan, dan RHK.</p>' +
+    '<p style="margin:6px 0;"><b>Yang dibuat sekarang:</b> folder <b>SKP <span data-t></span></b> dan folder bulan berjalan. Folder RHK dibuat otomatis saat laporan pertama disimpan. Jika folder sudah ada, langsung dibuka.</p>' +
+    '<p style="margin:6px 0 12px;"><b>Aman:</b> aplikasi hanya bisa melihat folder dan file yang ia buat sendiri, tidak bisa membuka isi Drive lainnya.</p>' +
+    '<div data-pesan style="display:none;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;"></div>' +
+    '<button type="button" data-p="ya" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Hubungkan Google &amp; buka folder</button>' +
+    '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Nanti saja</button></div>';
+  ov.querySelector('[data-t]').textContent = driveTahunIni_();
+  var pesan = ov.querySelector('[data-pesan]'), tombol = ov.querySelector('[data-p=ya]');
+  var info = function(t){ pesan.textContent = t; pesan.style.display = 'block'; };
+  if(driveDalamAplikasi_()){ info('⚠️ Buka aplikasi lewat Chrome, Edge, atau Safari (bukan dari dalam WhatsApp/Telegram) agar login Google bisa dipakai.'); }
+  else { driveMuatGis_().catch(function(){}); }
+  ov.addEventListener('click', function(e){
+    var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p');
+    if(e.target === ov || p === 'batal'){ ov.remove(); return; }
+    if(p !== 'ya' || tombol.disabled) return;
+    if(driveDalamAplikasi_()){ info('Buka lewat Chrome, Edge, atau Safari dulu ya.'); return; }
+    tombol.disabled = true; tombol.textContent = 'Menghubungkan…';
+    driveMintaToken_().then(function(){ tombol.textContent = 'Menyiapkan folder…'; return driveSiapkanFolderTahun_(); })
+    .then(function(id){ ov.remove(); kopKabar_('☁️ Folder SKP ' + driveTahunIni_() + ' siap di Drive', false); driveBukaFolder_(id); })
+    .catch(function(er){
+      tombol.disabled = false; tombol.textContent = 'Coba lagi';
+      info('Belum berhasil: ' + String((er && er.message) || 'kendala').slice(0, 100) + '. Pastikan jendela izin Google tidak diblokir.');
+    });
+  });
+  document.body.appendChild(ov);
 }
 /* Opsi di jendela pratinjau */
 function driveSiapkanOpsi_(){
   var kotak = document.getElementById('driveOpsi'); if(!kotak) return;
   kotak.style.display = driveTersedia_() ? 'block' : 'none';
   if(!driveTersedia_()) return;
-  driveTombolFolder_();
   var cek = document.getElementById('driveCek');
   try{ cek.checked = SafeStorage.get('suanggi_drive_cek') === '1'; }catch(e){}
   if(cek.checked) driveMuatGis_().catch(function(){});
