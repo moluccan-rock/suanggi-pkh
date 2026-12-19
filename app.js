@@ -3244,6 +3244,7 @@ b.textContent = loading ? 'Menyimpan PDF...' : 'Pratinjau & Simpan ke PDF';
 const previewModalOverlay = document.getElementById('previewModalOverlay');
 const previewModalBody = document.getElementById('previewModalBody');
 function openPreviewModal(){
+window.__pdfBlobModal = null;   // PDF sementara dari pratinjau sebelumnya dibuang
 sinkronBulanTahun();
 try{ driveSiapkanOpsi_(); }catch(eO){}
 renderPreview(); // pastikan pratinjau memakai data terbaru
@@ -3344,90 +3345,103 @@ const imgData = canvas.toDataURL('image/jpeg', 0.98);
 if(i > 0) pdf.addPage('a4', 'portrait');
 pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
 }
-pdf.save(namaFilePdf());
+if(!window.__pdfTanpaUnduh) pdf.save(namaFilePdf());
 try{ window.__pdfBlobTerakhir = pdf.output('blob'); }catch(eB){ window.__pdfBlobTerakhir = null; }
 return true;
 }
-async function doPrintAsync(){
-if(!konfirmasiTanpaKop_()) return;
-const btn = document.getElementById('btnConfirmDownloadPdf');
-// Simpan ke Drive (opsional): minta izin SEKARANG, langsung dari klik, supaya jendela izin tidak diblokir
-let driveP = null, driveRencana = null;
-const cekDrive = document.getElementById('driveCek');
-if(driveTersedia_() && cekDrive && cekDrive.checked){
-  if(driveDalamAplikasi_()){ kopKabar_('Simpan ke Drive: buka aplikasi lewat Chrome/Safari dulu. PDF tetap diunduh.', true); }
-  else { driveRencana = driveRencanaNama_(); driveP = driveMintaToken_(); driveP.catch(function(){}); }
+function unduhBlob_(blob){
+  var url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = namaFilePdf(); document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
 }
-window.__pdfBlobTerakhir = null;
-setPrintBtnsState(true);
-if(btn){ btn.disabled = true; btn.textContent = 'Menyimpan PDF...'; }
-let engineReady = !!(window.html2canvas && window.jspdf && window.jspdf.jsPDF);
-if(!engineReady){
-// Komponen belum siap: coba muat ulang dari beberapa sumber CDN dahulu
-// (mungkin sebelumnya gagal karena koneksi lambat, bukan benar-benar
-// tanpa internet).
-if(btn){ btn.textContent = 'Menyiapkan komponen PDF...'; }
-engineReady = await ensurePdfEngine();
-}
-if(!engineReady){
-// Semua sumber CDN gagal dimuat (kemungkinan besar tidak ada koneksi
-// internet, atau domain CDN diblokir jaringan). Alihkan otomatis ke
-// mekanisme cetak bawaan browser yang tidak memerlukan internet.
-setPrintBtnsState(false);
-if(btn){ btn.disabled = false; btn.textContent = 'Unduh PDF'; }
-alert('Komponen unduh PDF otomatis (html2canvas/jsPDF) tidak dapat dimuat — kemungkinan besar karena tidak ada koneksi internet atau domain penyedianya diblokir jaringan.\nSebagai gantinya, aplikasi akan membuka dialog "Cetak" bawaan browser Anda. Pada dialog tersebut, pilih tujuan "Simpan sebagai PDF" / "Save as PDF" (atau "Microsoft Print to PDF" di Windows) untuk menyimpan laporan ini. Cara ini tidak memerlukan internet.');
-printFallback();
-return;
-}
-// Render ulang halaman-halaman kertas ke wadah ekspor tersendiri di luar layar,
-// TANPA batasan tinggi/scroll (berbeda dari panel pratinjau di modal), agar
-// hasil yang di-capture selalu utuh persis dan tidak terpotong oleh CSS.
-const exportBox = document.createElement('div');
-exportBox.id = 'pdfExportBox';
-exportBox.style.position = 'fixed';
-exportBox.style.left = '-99999px';
-exportBox.style.top = '0';
-exportBox.style.width = '210mm';
-exportBox.style.background = '#ffffff';
-exportBox.style.display = 'flex';
-exportBox.style.flexDirection = 'column';
-exportBox.style.alignItems = 'center';
-exportBox.innerHTML = paperPagesToHtml(buildPaperPages());
-document.body.appendChild(exportBox);
-try{
-await waitForImagesReady(exportBox, 8000);
-// beri browser waktu satu frame untuk menyelesaikan layout/reflow sebelum di-capture
-await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-const ok = await renderPapersToPdf(exportBox);
-if(!ok) throw new Error('Komponen PDF tidak lengkap.');
-if(driveP && window.__pdfBlobTerakhir){
-  if(btn) btn.textContent = 'Menyimpan ke Drive...';
+/* Membuat PDF. mode 'drive' = tidak diunduh ke perangkat. Mengembalikan Blob, atau null bila dialihkan ke cetak bawaan / gagal. */
+async function buatPdfBlob_(mode, btn){
+  window.__pdfBlobTerakhir = null;
+  let engineReady = !!(window.html2canvas && window.jspdf && window.jspdf.jsPDF);
+  if(!engineReady){
+    if(btn){ btn.textContent = 'Menyiapkan komponen PDF...'; }
+    engineReady = await ensurePdfEngine();
+  }
+  if(!engineReady){
+    if(mode === 'drive'){ kopKabar_('Komponen PDF tidak dapat dimuat (periksa koneksi internet), jadi belum bisa disimpan ke Drive.', true); return null; }
+    alert('Komponen unduh PDF otomatis (html2canvas/jsPDF) tidak dapat dimuat — kemungkinan besar karena tidak ada koneksi internet atau domain penyedianya diblokir jaringan.\nSebagai gantinya, aplikasi akan membuka dialog "Cetak" bawaan browser Anda. Pada dialog tersebut, pilih tujuan "Simpan sebagai PDF" / "Save as PDF" (atau "Microsoft Print to PDF" di Windows) untuk menyimpan laporan ini. Cara ini tidak memerlukan internet.');
+    printFallback();
+    return null;
+  }
+  // Render ke wadah ekspor tersendiri di luar layar, TANPA batasan tinggi/scroll, agar hasil capture utuh.
+  const exportBox = document.createElement('div');
+  exportBox.id = 'pdfExportBox';
+  exportBox.style.position = 'fixed'; exportBox.style.left = '-99999px'; exportBox.style.top = '0';
+  exportBox.style.width = '210mm'; exportBox.style.background = '#ffffff';
+  exportBox.style.display = 'flex'; exportBox.style.flexDirection = 'column'; exportBox.style.alignItems = 'center';
+  exportBox.innerHTML = paperPagesToHtml(buildPaperPages());
+  document.body.appendChild(exportBox);
   try{
-    await driveP;
-    const akunOk = await driveAkunPastikan_();
-    if(!akunOk){ kopKabar_('PDF sudah diunduh. Tidak disimpan ke Drive karena akun Google belum sesuai akun kerja.', true); }
-    else {
-      const hasil = await driveSimpan_(window.__pdfBlobTerakhir, driveRencana);
+    await waitForImagesReady(exportBox, 8000);
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    window.__pdfTanpaUnduh = (mode === 'drive');
+    const ok = await renderPapersToPdf(exportBox);
+    if(!ok || !window.__pdfBlobTerakhir) throw new Error('Komponen PDF tidak lengkap.');
+    return window.__pdfBlobTerakhir;
+  } finally {
+    window.__pdfTanpaUnduh = false;
+    exportBox.remove();
+  }
+}
+/* mode 'unduh' = simpan ke perangkat saja; 'drive' = simpan ke Google Drive saja.
+   PDF yang sudah jadi disimpan sementara selama pratinjau terbuka, sehingga tombol satunya tidak perlu membuat ulang. */
+async function doPrintAsync(mode){
+  mode = (mode === 'drive') ? 'drive' : 'unduh';
+  if(!konfirmasiTanpaKop_()) return;
+  const btnU = document.getElementById('btnConfirmDownloadPdf'), btnD = document.getElementById('btnSimpanDrive');
+  const btn = mode === 'drive' ? btnD : btnU;
+  let driveP = null, driveRencana = null;
+  if(mode === 'drive'){
+    if(!driveTersedia_()) return;
+    if(driveDalamAplikasi_()){ kopKabar_('Simpan ke Drive: buka aplikasi lewat Chrome, Edge, atau Safari dulu (bukan dari dalam WhatsApp/Telegram).', true); return; }
+    // minta izin SEKARANG, langsung dari klik, supaya jendela izin tidak diblokir browser
+    driveRencana = driveRencanaNama_(); driveP = driveMintaToken_(); driveP.catch(function(){});
+  }
+  const sibuk = function(b){ [btnU, btnD].forEach(function(x){ if(x) x.disabled = b; }); setPrintBtnsState(b); };
+  sibuk(true);
+  if(btn) btn.textContent = mode === 'drive' ? 'Menyiapkan…' : 'Menyimpan PDF...';
+  try{
+    let blob = window.__pdfBlobModal || null;
+    const dariCache = !!blob;
+    if(!blob){
+      blob = await buatPdfBlob_(mode, btn);
+      if(!blob) return;
+      window.__pdfBlobModal = blob;
+    }
+    if(mode === 'unduh'){
+      if(dariCache) unduhBlob_(blob);   // render baru sudah otomatis terunduh
+      kopKabar_('✅ PDF diunduh ke perangkat', false);
+      return;
+    }
+    if(btn) btn.textContent = 'Menyimpan ke Drive...';
+    try{
+      await driveP;
+      const akunOk = await driveAkunPastikan_();
+      if(!akunOk){ kopKabar_('Tidak disimpan ke Drive: akun Google belum sesuai akun kerja.', true); return; }
+      const hasil = await driveSimpan_(blob, driveRencana);
       if(hasil){
         driveIngatFolder_(hasil.idTahun);
         driveKabarBuka_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, hasil.idRhk);
       }
+    }catch(eD){
+      kopKabar_('Gagal menyimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
     }
-  }catch(eD){
-    kopKabar_('PDF sudah diunduh, tetapi gagal disimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
+  }catch(err){
+    console.error('Gagal menyimpan PDF:', err);
+    alert('Terjadi kendala saat menyimpan PDF. Silakan coba lagi. Jika masalah berlanjut, coba kurangi ukuran/jumlah foto dokumentasi lalu ulangi.');
+  }finally{
+    sibuk(false);
+    if(btnU) btnU.textContent = '⬇️ Unduh PDF';
+    if(btnD) btnD.textContent = '☁️ Simpan ke Google Drive';
   }
 }
-closePreviewModal();
-}catch(err){
-console.error('Gagal menyimpan PDF:', err);
-alert('Terjadi kendala saat menyimpan PDF. Silakan coba lagi. Jika masalah berlanjut, coba kurangi ukuran/jumlah foto dokumentasi lalu ulangi.');
-}finally{
-exportBox.remove();
-setPrintBtnsState(false);
-if(btn){ btn.disabled = false; btn.textContent = 'Unduh PDF'; }
-}
-}
-document.getElementById('btnConfirmDownloadPdf').addEventListener('click', doPrint);
+document.getElementById('btnConfirmDownloadPdf').addEventListener('click', function(){ doPrintAsync('unduh'); });
+(function(){ var d = document.getElementById('btnSimpanDrive'); if(d) d.addEventListener('click', function(){ doPrintAsync('drive'); }); })();
 document.getElementById('btnPrintFallback').addEventListener('click', function(){
 if(!konfirmasiTanpaKop_()) return;
 renderPreview(); // pastikan data yang dicetak selalu yang terbaru
@@ -4266,21 +4280,16 @@ function driveDialogFolder_(){
 }
 /* Opsi di jendela pratinjau */
 function driveSiapkanOpsi_(){
-  var kotak = document.getElementById('driveOpsi'); if(!kotak) return;
-  kotak.style.display = driveTersedia_() ? 'block' : 'none';
-  if(!driveTersedia_()) return;
-  var cek = document.getElementById('driveCek');
-  try{ cek.checked = SafeStorage.get('suanggi_drive_cek') === '1'; }catch(e){}
-  if(cek.checked) driveMuatGis_().catch(function(){});
-  if(!cek.__terpasang){
-    cek.__terpasang = true;
-    cek.addEventListener('change', function(){
-      try{ SafeStorage.set('suanggi_drive_cek', cek.checked ? '1' : '0'); }catch(e){}
-      var ket = document.getElementById('driveKet');
-      if(cek.checked){
-        if(driveDalamAplikasi_()){ ket.textContent = '⚠️ Buka aplikasi lewat Chrome/Safari (bukan dari dalam WhatsApp/Telegram) agar login Google bisa dipakai.'; }
-        else { ket.textContent = 'Hanya PDF laporan yang disimpan, ke Drive milikmu sendiri.'; driveMuatGis_().catch(function(){}); }
-      } else ket.textContent = 'Hanya PDF laporan yang disimpan, ke Drive milikmu sendiri.';
-    });
+  var kotak = document.getElementById('driveOpsi'), tombol = document.getElementById('btnSimpanDrive');
+  var ada = driveTersedia_();
+  if(kotak) kotak.style.display = ada ? 'block' : 'none';
+  if(tombol) tombol.style.display = ada ? '' : 'none';
+  if(!ada) return;
+  var ket = document.getElementById('driveKet'), k = driveAkunKerja_();
+  if(ket){
+    if(driveDalamAplikasi_()) ket.textContent = '⚠️ Untuk simpan ke Drive, buka aplikasi lewat Chrome, Edge, atau Safari (bukan dari dalam WhatsApp/Telegram).';
+    else if(k) ket.textContent = 'Simpan ke Drive: hanya PDF laporan, ke akun kerja ' + k + '.';
+    else ket.textContent = 'Akun Drive belum diatur. Setelah login Google, kamu akan ditanya apakah akun itu dijadikan akun kerja.';
   }
+  if(!driveDalamAplikasi_()) driveMuatGis_().catch(function(){});
 }
