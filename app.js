@@ -3400,7 +3400,10 @@ if(driveP && window.__pdfBlobTerakhir){
   try{
     await driveP;
     const hasil = await driveSimpan_(window.__pdfBlobTerakhir, driveRencana);
-    if(hasil) kopKabar_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, false);
+    if(hasil){
+      driveIngatFolder_(hasil.idTahun);
+      driveKabarBuka_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, hasil.idRhk);
+    }
   }catch(eD){
     kopKabar_('PDF sudah diunduh, tetapi gagal disimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
   }
@@ -4055,13 +4058,13 @@ function driveSimpan_(blob, rencana){
     var unggah = function(nama, idLama){
       if(idLama){
         return driveApi_('https://www.googleapis.com/upload/drive/v3/files/' + idLama + '?uploadType=media&fields=id,name,webViewLink', { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: blob })
-          .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: true }; });
+          .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: true, idRhk: idRhk, idTahun: idTahun }; });
       }
       var batas = 'sg' + Date.now().toString(36);
       var meta = JSON.stringify({ name: nama, parents: [idRhk], mimeType: 'application/pdf' });
       var body = new Blob(['--' + batas + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + batas + '\r\nContent-Type: application/pdf\r\n\r\n', blob, '\r\n--' + batas + '--'], { type: 'multipart/related; boundary=' + batas });
       return driveApi_('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + batas }, body: body })
-        .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: false }; });
+        .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: false, idRhk: idRhk, idTahun: idTahun }; });
     };
     if(!ada[asli]) return unggah(asli, null);
     return driveTanyaDuplikat_(asli).then(function(p){
@@ -4072,11 +4075,38 @@ function driveSimpan_(blob, rencana){
     });
   });
 }
+
+/* Tombol buka folder Drive */
+function driveUrlFolder_(id){ return 'https://drive.google.com/drive/folders/' + encodeURIComponent(id); }
+function driveTahunIni_(){ return String((typeof state !== 'undefined' && state.tahun) || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4) || String(new Date().getFullYear()); }
+function driveKunciFolder_(){ return 'suanggi_drive_tahun_' + String((currentUser && currentUser.nip) || '') + '_' + driveTahunIni_(); }
+function driveIngatFolder_(idTahun){ try{ if(idTahun) SafeStorage.set(driveKunciFolder_(), idTahun); }catch(e){} }
+function driveBukaFolder_(id){ window.open(driveUrlFolder_(id), '_blank', 'noopener'); }
+function driveKabarBuka_(teks, idFolder){
+  var el = document.getElementById('driveToastBuka');
+  if(!el){
+    el = document.createElement('div'); el.id = 'driveToastBuka';
+    el.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483000;max-width:92vw;padding:12px 16px;border-radius:12px;font:600 13px/1.4 Inter,system-ui,sans-serif;color:#fff;background:#065f46;box-shadow:0 6px 24px rgba(0,0,0,.35);text-align:center;';
+    document.body.appendChild(el);
+  }
+  el.innerHTML = '<div class="dt-teks"></div><button type="button" style="margin-top:8px;padding:8px 14px;border:0;border-radius:9px;background:#fcd34d;color:#1f2937;font:700 13px system-ui;cursor:pointer;">📂 Buka folder</button>';
+  el.firstChild.textContent = teks;
+  el.lastChild.onclick = function(){ driveBukaFolder_(idFolder); el.style.display = 'none'; };
+  el.style.display = 'block';
+  clearTimeout(el.__t); el.__t = setTimeout(function(){ el.style.display = 'none'; }, 15000);
+}
+function driveTombolFolder_(){
+  var b = document.getElementById('driveBukaFolder'); if(!b) return;
+  var id = ''; try{ id = SafeStorage.get(driveKunciFolder_()) || ''; }catch(e){}
+  b.style.display = id ? 'inline-block' : 'none';
+  b.onclick = function(){ if(id) driveBukaFolder_(id); };
+}
 /* Opsi di jendela pratinjau */
 function driveSiapkanOpsi_(){
   var kotak = document.getElementById('driveOpsi'); if(!kotak) return;
   kotak.style.display = driveTersedia_() ? 'block' : 'none';
   if(!driveTersedia_()) return;
+  driveTombolFolder_();
   var cek = document.getElementById('driveCek');
   try{ cek.checked = SafeStorage.get('suanggi_drive_cek') === '1'; }catch(e){}
   if(cek.checked) driveMuatGis_().catch(function(){});
