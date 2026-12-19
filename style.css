@@ -948,3 +948,6 @@ body:not(.role-locked) .btn-admin-floating{display:none !important;}
 
 /* Selama pratinjau PDF terbuka, pemilih tema disembunyikan agar tidak menutupi tombol Tutup */
 body.preview-terbuka .tema-picker, body.preview-terbuka .btn-admin-floating{display:none !important;}
+
+/* Label akun kerja Drive di bawah tombol Folder Drive: tombol ghost kecil yang mengikuti warna tema (terbaca di semua tema) */
+#driveAkunLabel.btn{background:rgba(16,8,8,.55);color:#fff;border-color:rgba(255,255,255,.35);text-shadow:0 1px 2px rgba(0,0,0,.6);font-size:12px;font-weight:600;padding:5px 8px;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;text-align:center;}
