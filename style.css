@@ -540,15 +540,35 @@
   }
 
   /* ---------- Modal pratinjau sebelum unduh PDF ---------- */
-  .preview-modal-overlay{display:none;position:fixed;inset:0;background:rgba(16,29,51,.72);z-index:200;padding:24px 16px;overflow-y:auto;}
-  .preview-modal-overlay.open{display:block;}
-  .preview-modal{max-width:900px;margin:0 auto;background:var(--surface);border-radius:10px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4);}
-  .preview-modal-head{background:var(--navy-900);color:#fff;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid var(--gold-500);position:sticky;top:0;z-index:2;}
+  /* Pratinjau PDF: SELALU muat satu layar (PC, laptop, iPad/tablet, HP). Kepala & tombol tetap terlihat, hanya lembar yang bisa digulir. */
+  .preview-modal-overlay{display:none;position:fixed;inset:0;background:rgba(16,29,51,.72);z-index:200;box-sizing:border-box;padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow:hidden;}
+  .preview-modal-overlay.open{display:flex;align-items:center;justify-content:center;}
+  .preview-modal{width:100%;max-width:900px;max-height:100%;display:flex;flex-direction:column;background:var(--surface);border-radius:10px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4);}
+  .preview-modal-head{flex:none;background:var(--navy-900);color:#fff;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:3px solid var(--gold-500);}
   .preview-modal-head h2{font-size:15px;margin:0;}
   .preview-modal-head p{margin:2px 0 0;font-size:11.5px;color:#d9b8b8;}
-  .preview-modal-body{background:var(--slate-50);padding:26px 18px;display:flex;flex-direction:column;align-items:center;gap:22px;max-height:78vh;overflow-y:auto;}
-  .preview-modal-body .paper{transform-origin:top center;}
-  .preview-modal-foot{padding:14px 22px;display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--slate-200);background:var(--surface);}
+  .preview-modal-body{flex:1 1 auto;min-height:0;background:var(--slate-50);padding:16px 10px;display:flex;flex-direction:column;align-items:center;gap:16px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+  .preview-modal-body .paper{transform-origin:top center;flex:none;}
+  #driveOpsi{flex:none;}
+  .preview-modal-foot{flex:none;padding:10px 16px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;border-top:1px solid var(--slate-200);background:var(--surface);}
+  .preview-modal-foot .btn{white-space:nowrap;}
+  @media (max-width:640px){
+    .preview-modal-overlay{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));}
+    .preview-modal{border-radius:8px;}
+    .preview-modal-head{padding:10px 12px;}
+    .preview-modal-head p{display:none;}
+    .preview-modal-body{padding:10px 4px;gap:10px;}
+    .preview-modal-foot{padding:8px;gap:6px;justify-content:stretch;}
+    .preview-modal-foot .btn{flex:1 1 calc(50% - 6px);justify-content:center;padding:10px 6px;font-size:12.5px;}
+    #btnConfirmDownloadPdf{order:1;} #btnSimpanDrive{order:2;} #btnCancelPreviewModal{order:3;} #btnPrintFallback{order:4;}
+    #driveOpsi{padding:6px 10px !important;font-size:11.5px !important;}
+  }
+  @media (max-height:520px){
+    .preview-modal-head{padding:6px 12px;} .preview-modal-head p{display:none;}
+    .preview-modal-body{padding:8px 4px;}
+    .preview-modal-foot{padding:6px 8px;} .preview-modal-foot .btn{padding:6px 10px;}
+    #driveOpsi{display:none !important;}
+  }
 
   /* ---------- Kotak ukur tersembunyi untuk paginasi otomatis lembar A4 ----------
      Meniru lebar & tipografi area konten .paper (210mm - 2x18mm padding) agar
@@ -925,3 +945,6 @@ body:not(.role-locked) .btn-admin-floating{display:none !important;}
 
 .btn-panduan-utama{background:rgba(253,230,138,.22);border-color:#fde68a;color:#fff7d6;}
 .panduan-tautan{display:block;width:100%;margin:0 0 12px;padding:9px 10px;border:1.5px dashed #b45309;border-radius:10px;background:#fffbeb;color:#7f1d1d;font:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+
+/* Selama pratinjau PDF terbuka, pemilih tema disembunyikan agar tidak menutupi tombol Tutup */
+body.preview-terbuka .tema-picker, body.preview-terbuka .btn-admin-floating{display:none !important;}

@@ -3250,11 +3250,25 @@ try{ driveSiapkanOpsi_(); }catch(eO){}
 renderPreview(); // pastikan pratinjau memakai data terbaru
 previewModalBody.innerHTML = paperPagesToHtml(buildPaperPages());
 previewModalOverlay.classList.add('open');
+document.body.classList.add('preview-terbuka');
+fitPreviewModal_();
 previewModalBody.scrollTop = 0;
 document.body.style.overflow = 'hidden';
 }
+/* Menyesuaikan lebar lembar A4 dengan lebar layar (PC, tablet, HP) agar utuh tanpa geser kiri-kanan. */
+function fitPreviewModal_(){
+  try{
+    var body = document.getElementById('previewModalBody'); if(!body || !previewModalOverlay.classList.contains('open')) return;
+    var cs = getComputedStyle(body), lebar = body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var z = Math.max(0.25, Math.min(1, lebar / 794));
+    Array.prototype.forEach.call(body.querySelectorAll('.paper'), function(p){ p.style.zoom = z; });
+  }catch(e){}
+}
+window.addEventListener('resize', function(){ fitPreviewModal_(); });
+window.addEventListener('orientationchange', function(){ setTimeout(fitPreviewModal_, 250); });
 function closePreviewModal(){
 previewModalOverlay.classList.remove('open');
+document.body.classList.remove('preview-terbuka');
 document.body.style.overflow = '';
 }
 document.getElementById('btnPrint').addEventListener('click', openPreviewModal);
