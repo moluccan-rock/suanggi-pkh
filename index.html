@@ -419,6 +419,8 @@
 
 <!-- ===================== APLIKASI ===================== -->
 <div class="topbar">
+  <span class="topbar-mini">Suanggi <b>PKH</b></span>
+  <button type="button" class="btn-header-toggle" id="btnHeaderToggle" aria-expanded="true" title="Sembunyikan atau tampilkan header"><span class="t-ikon">▲</span><span class="t-teks"> Sembunyikan</span></button>
   <div class="topbar-title">
     <div>
       <div class="brand-title-wrap">
@@ -435,6 +437,7 @@
     <div class="topbar-actions-col">
       <span class="role-badge">Jabatan: <b id="roleBadgeName">-</b></span>
       <span id="creditBadge" class="credit-badge" style="display:none;">⏳ Sisa Akses: -</span>
+      <button type="button" class="btn btn-ghost" id="driveAkunLabel" style="display:none;"></button>
       <button class="btn btn-ghost btn-bayar" id="btnBayar" type="button" style="display:none;" onclick="bukaBayar()">☕ Traktir Ngopi</button>
     </div>
     <!-- Kolom 2: "Ganti Jabatan" di atas, "Ganti RHK" tepat di bawahnya -->
@@ -442,7 +445,6 @@
       <button class="btn btn-ghost" id="btnChangeRole" type="button">Ganti Jabatan</button>
       <button class="btn btn-ghost btn-change-rhk" id="btnChangeRhk" type="button">Ganti RHK</button>
       <button class="btn btn-ghost" id="btnDriveFolder" type="button" style="display:none;">📁 Folder Drive</button>
-      <button type="button" class="btn btn-ghost" id="driveAkunLabel" style="display:none;"></button>
     </div>
     <!-- Kolom 3: "Lanjut ke Edit Laporan" di atas, "Pratinjau & Simpan ke PDF"
          tepat di bawahnya. Tombol sticky "Lanjut ke Edit Laporan" hanya tampil

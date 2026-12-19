@@ -4307,3 +4307,23 @@ function driveSiapkanOpsi_(){
   }
   if(!driveDalamAplikasi_()) driveMuatGis_().catch(function(){});
 }
+
+/* =================== HEADER: RINGKAS / TAMPILKAN =================== */
+(function(){
+  var KUNCI = 'suanggi_header_ringkas';
+  function terapkan(ringkas){
+    document.body.classList.toggle('header-ringkas', !!ringkas);
+    var b = document.getElementById('btnHeaderToggle'); if(!b) return;
+    b.setAttribute('aria-expanded', ringkas ? 'false' : 'true');
+    b.querySelector('.t-ikon').textContent = ringkas ? '▼' : '▲';
+    b.querySelector('.t-teks').textContent = ringkas ? ' Tampilkan' : ' Sembunyikan';
+  }
+  var b = document.getElementById('btnHeaderToggle'); if(!b) return;
+  var awal = false; try{ awal = SafeStorage.get(KUNCI) === '1'; }catch(e){}
+  terapkan(awal);
+  b.addEventListener('click', function(){
+    var ringkas = !document.body.classList.contains('header-ringkas');
+    terapkan(ringkas);
+    try{ SafeStorage.set(KUNCI, ringkas ? '1' : '0'); }catch(e){}
+  });
+})();
