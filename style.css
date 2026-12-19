@@ -978,3 +978,9 @@ body.header-ringkas .topbar .btn-header-toggle{position:static;flex:none;}
   body.header-ringkas .btn-header-toggle .t-teks{display:none;}
 }
 @media (max-width:820px){ .topbar .btn-header-toggle{right:10px;} }
+
+/* Kotak dialog Drive: warna tombol & isian dipaksa terbaca di semua tema */
+.drive-dlg button{color:#1f2937 !important;text-shadow:none !important;opacity:1 !important;font-family:inherit;}
+.drive-dlg button[data-p=batal],.drive-dlg button[data-p=tutup]{color:#6b7280 !important;}
+.drive-dlg input{background:#fff !important;color:#111827 !important;-webkit-text-fill-color:#111827;}
+.drive-dlg input::placeholder{color:#9ca3af;}

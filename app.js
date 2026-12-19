@@ -4160,7 +4160,7 @@ function driveDialogAkun_(g, kerja){
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
     var judul = kerja ? 'Akun Google berbeda dari akun kerja' : 'Jadikan akun ini akun kerja?';
-    ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;">' +
+    ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;">' +
       '<b style="font-size:16px;"></b><p data-i style="margin:10px 0 12px;"></p>' +
       '<button type="button" data-p="jadikan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;"></button>' +
       (kerja ? '<button type="button" data-p="pakai" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;"></button>' : '') +
@@ -4179,7 +4179,7 @@ function driveDialogAkun_(g, kerja){
 function driveDialogAkunKerja_(){
   var ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
+  ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
     '<b style="font-size:16px;">👤 Akun kerja Google Drive</b>' +
     '<p style="margin:10px 0 8px;">Semua laporanmu disimpan ke akun Google ini. Cukup diisi sekali; kamu juga bisa mengubahnya lewat bot Telegram dengan perintah <b>/email</b>.</p>' +
     '<input type="email" data-em placeholder="nama@gmail.com" autocomplete="email" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #9ca3af;border-radius:10px;font-size:14px;margin-bottom:8px;">' +
@@ -4264,7 +4264,7 @@ function driveSiapkanFolderTahun_(){
 function driveDialogFolder_(){
   var ov = document.createElement('div');
   ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
+  ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
     '<b style="font-size:16px;">📁 Folder laporan di Google Drive</b>' +
     '<p style="margin:10px 0 6px;"><b>Fungsinya:</b> laporan PDF yang sudah jadi bisa tersimpan rapi di Google Drive milikmu sendiri, tersusun per tahun, bulan, dan RHK.</p>' +
     '<p style="margin:6px 0;"><b>Yang dibuat sekarang:</b> folder <b>SKP <span data-t></span></b> dan folder bulan berjalan. Folder RHK dibuat otomatis saat laporan pertama disimpan. Jika folder sudah ada, langsung dibuka.</p>' +
