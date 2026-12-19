@@ -683,6 +683,10 @@ function sinkronAkun_(){
       }
       if(typeof d.nama === 'string' && d.nama && d.nama !== currentUser.nama){ currentUser.nama = d.nama; diriBerubah = true; }
       if(typeof d.noWa === 'string' && d.noWa !== (currentUser.noWa || '')){ currentUser.noWa = d.noWa; diriBerubah = true; }
+      if(typeof d.email === 'string' && d.email !== String(currentUser.email || '')){
+        currentUser.email = d.email; driveEmailBerubah_();
+        if(typeof kopKabar_ === 'function') kopKabar_('Email kerja diperbarui ✔', false);
+      }
       if(diriBerubah){
         try{
           var fN = document.getElementById('f_nama'); if(fN && fN.readOnly){ fN.value = currentUser.nama; if(typeof state !== 'undefined') state.nama = currentUser.nama; }
@@ -3400,10 +3404,14 @@ if(driveP && window.__pdfBlobTerakhir){
   if(btn) btn.textContent = 'Menyimpan ke Drive...';
   try{
     await driveP;
-    const hasil = await driveSimpan_(window.__pdfBlobTerakhir, driveRencana);
-    if(hasil){
-      driveIngatFolder_(hasil.idTahun);
-      driveKabarBuka_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, hasil.idRhk);
+    const akunOk = await driveAkunPastikan_();
+    if(!akunOk){ kopKabar_('PDF sudah diunduh. Tidak disimpan ke Drive karena akun Google belum sesuai akun kerja.', true); }
+    else {
+      const hasil = await driveSimpan_(window.__pdfBlobTerakhir, driveRencana);
+      if(hasil){
+        driveIngatFolder_(hasil.idTahun);
+        driveKabarBuka_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, hasil.idRhk);
+      }
     }
   }catch(eD){
     kopKabar_('PDF sudah diunduh, tetapi gagal disimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
@@ -3968,8 +3976,9 @@ function driveMuatGis_(){
   return driveGisMuat_;
 }
 /* Dipanggil langsung dari klik pengguna supaya jendela izin tidak diblokir browser. */
-function driveMintaToken_(){
-  if(driveTokenVal_ && Date.now() < driveTokenExp_ - 60000) return Promise.resolve(driveTokenVal_);
+function driveMintaToken_(opsi){
+  opsi = opsi || {};
+  if(!opsi.pilih && driveTokenVal_ && Date.now() < driveTokenExp_ - 60000) return Promise.resolve(driveTokenVal_);
   var minta = function(){
     return new Promise(function(resolve, reject){
       try{
@@ -3981,7 +3990,10 @@ function driveMintaToken_(){
           else reject(new Error('izin ditolak'));
         };
         driveTokenClient_.error_callback = function(e){ reject(new Error((e && e.type) === 'popup_closed' ? 'jendela izin ditutup' : 'izin gagal')); };
-        driveTokenClient_.requestAccessToken({ prompt: '' });
+        var hint = opsi.hint !== undefined ? opsi.hint : driveHint_();
+        var po = { prompt: opsi.pilih ? 'select_account' : '' };
+        if(hint) po.hint = hint;
+        driveTokenClient_.requestAccessToken(po);
       }catch(e){ reject(e); }
     });
   };
@@ -4077,10 +4089,106 @@ function driveSimpan_(blob, rencana){
   });
 }
 
+
+/* ===== Akun kerja Drive: dikunci ke email profil ===== */
+var DRIVE_BUKAN_GOOGLE = /@(yahoo|ymail|rocketmail|outlook|hotmail|live|msn|icloud|me|mac|proton|protonmail|aol)\./i;
+var driveAkunToken_ = '', driveAkunGoogle_ = '';
+function driveNormEmail_(e){
+  e = String(e || '').trim().toLowerCase(); var m = /^([^@]+)@(.+)$/.exec(e); if(!m) return e;
+  var u = m[1], d = m[2]; if(d === 'googlemail.com') d = 'gmail.com';
+  if(d === 'gmail.com') u = u.split('+')[0].replace(/\./g, '');
+  return u + '@' + d;
+}
+function driveAkunKerja_(){ var e = String((currentUser && currentUser.email) || '').trim(); return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(e) ? e : ''; }
+function driveHint_(){ var e = driveAkunKerja_(); return e && !DRIVE_BUKAN_GOOGLE.test(e) ? e : ''; }
+function driveEmailBerubah_(){ driveTokenVal_ = null; driveTokenExp_ = 0; driveAkunToken_ = ''; try{ driveTombolHeader_(); var em = document.getElementById('tgBannerEmail'); if(em && currentUser && currentUser.email) em.value = currentUser.email; }catch(e){} }
+function driveSimpanEmailKerja_(email){
+  return panggilAPI('simpanKontak', { nip: currentUser.nip, token: currentUser.token, email: email }).then(function(r){
+    if(!r || r.status !== 'success') throw new Error((r && r.message) || 'gagal menyimpan email');
+    currentUser.email = email; driveEmailBerubah_();
+  });
+}
+/* Periksa akun Google yang sedang masuk = akun kerja. Kosong -> tawarkan jadikan akun kerja; berbeda -> beri pilihan. */
+function driveAkunPastikan_(dalam){
+  if(driveAkunToken_ && driveAkunToken_ === driveTokenVal_) return Promise.resolve(true);
+  return driveApi_('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function(r){ return String((r && r.user && r.user.emailAddress) || '').trim(); }, function(){ return ''; })
+  .then(function(g){
+    driveAkunGoogle_ = g;
+    if(!g){ driveAkunToken_ = driveTokenVal_; return true; }          // alamat tak terbaca: jangan menghalangi
+    var kerja = driveAkunKerja_();
+    if(kerja && driveNormEmail_(kerja) === driveNormEmail_(g)){ driveAkunToken_ = driveTokenVal_; try{ driveTombolHeader_(); }catch(e){} return true; }
+    return driveDialogAkun_(g, kerja).then(function(p){
+      if(p === 'jadikan') return driveSimpanEmailKerja_(g).then(function(){ driveAkunToken_ = driveTokenVal_; kopKabar_('Akun kerja Drive: ' + g + ' ✔', false); return true; }, function(er){ kopKabar_('Gagal menyimpan email kerja: ' + String(er.message || er).slice(0, 80), true); return false; });
+      if(p === 'pakai' && !dalam){
+        driveTokenVal_ = null; driveAkunToken_ = '';
+        return driveMintaToken_({ pilih: true, hint: driveHint_() }).then(function(){ return driveAkunPastikan_(true); }, function(){ return false; });
+      }
+      return false;
+    });
+  });
+}
+function driveDialogAkun_(g, kerja){
+  return new Promise(function(resolve){
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var judul = kerja ? 'Akun Google berbeda dari akun kerja' : 'Jadikan akun ini akun kerja?';
+    ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;">' +
+      '<b style="font-size:16px;"></b><p data-i style="margin:10px 0 12px;"></p>' +
+      '<button type="button" data-p="jadikan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;"></button>' +
+      (kerja ? '<button type="button" data-p="pakai" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;"></button>' : '') +
+      '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal (PDF tetap diunduh)</button></div>';
+    ov.querySelector('b').textContent = judul;
+    ov.querySelector('[data-i]').textContent = kerja
+      ? 'Kamu masuk Google sebagai ' + g + ', sedangkan akun kerjamu ' + kerja + '. Agar file tidak tercecer, pilih salah satu. Menjadikan akun ini sebagai akun kerja juga mengganti email profilmu (tujuan token dan notifikasi cadangan).'
+      : 'Kamu masuk Google sebagai ' + g + '. Jadikan akun ini tempat semua laporanmu disimpan? Email ini juga menjadi email profilmu (tujuan token dan notifikasi cadangan).';
+    ov.querySelector('[data-p=jadikan]').textContent = 'Jadikan ' + g + ' akun kerja';
+    var bp = ov.querySelector('[data-p=pakai]'); if(bp) bp.textContent = 'Tetap pakai ' + kerja;
+    ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p){ ov.remove(); resolve(p); } });
+    document.body.appendChild(ov);
+  });
+}
+/* Pengaturan akun kerja (dibuka dari tulisan kecil di bawah tombol Folder Drive) */
+function driveDialogAkunKerja_(){
+  var ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;max-height:90vh;overflow:auto;">' +
+    '<b style="font-size:16px;">👤 Akun kerja Google Drive</b>' +
+    '<p style="margin:10px 0 8px;">Semua laporanmu disimpan ke akun Google ini. Cukup diisi sekali; kamu juga bisa mengubahnya lewat bot Telegram dengan perintah <b>/email</b>.</p>' +
+    '<input type="email" data-em placeholder="nama@gmail.com" autocomplete="email" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #9ca3af;border-radius:10px;font-size:14px;margin-bottom:8px;">' +
+    '<div data-pesan style="display:none;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;"></div>' +
+    '<button type="button" data-p="simpan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Simpan email kerja</button>' +
+    '<button type="button" data-p="pilih" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;">Pilih akun Google lain…</button>' +
+    '<p style="margin:4px 0 10px;font-size:12px;color:#6b7280;">Folder di akun lama tidak dihapus dan tidak dipindah; pindahkan sendiri di Drive bila perlu. Email ini juga tujuan token dan notifikasi cadangan.</p>' +
+    '<button type="button" data-p="tutup" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Tutup</button></div>';
+  var inp = ov.querySelector('[data-em]'), pesan = ov.querySelector('[data-pesan]');
+  inp.value = driveAkunKerja_();
+  var info = function(t, ok){ pesan.textContent = t; pesan.style.display = 'block'; pesan.style.background = ok ? '#d1fae5' : '#fef3c7'; pesan.style.color = ok ? '#065f46' : '#92400e'; };
+  ov.addEventListener('click', function(e){
+    var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p');
+    if(e.target === ov || p === 'tutup'){ ov.remove(); return; }
+    if(p === 'simpan'){
+      var em = (inp.value || '').trim();
+      if(!/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']{2,}$/.test(em)){ info('Format email belum benar.'); return; }
+      driveSimpanEmailKerja_(em).then(function(){ info('Tersimpan. Akun kerja: ' + em, true); }, function(er){ info('Belum berhasil: ' + String(er.message || er).slice(0, 90)); });
+    }
+    if(p === 'pilih'){
+      if(driveDalamAplikasi_()){ info('Buka aplikasi lewat Chrome, Edge, atau Safari dulu ya.'); return; }
+      driveMintaToken_({ pilih: true, hint: '' })
+        .then(function(){ return driveApi_('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)'); })
+        .then(function(r){
+          var g = String((r && r.user && r.user.emailAddress) || '').trim(); if(!g) throw new Error('alamat akun tidak terbaca');
+          return driveSimpanEmailKerja_(g).then(function(){ driveAkunToken_ = driveTokenVal_; inp.value = g; info('Akun kerja diganti ke ' + g + ' ✔', true); });
+        }).catch(function(er){ info('Belum berhasil: ' + String((er && er.message) || 'kendala').slice(0, 90)); });
+    }
+  });
+  document.body.appendChild(ov);
+  if(!driveDalamAplikasi_()) driveMuatGis_().catch(function(){});
+}
+
 /* Tombol buka folder Drive */
 function driveUrlFolder_(id){ return 'https://drive.google.com/drive/folders/' + encodeURIComponent(id); }
 function driveTahunIni_(){ return String((typeof state !== 'undefined' && state.tahun) || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4) || String(new Date().getFullYear()); }
-function driveKunciFolder_(){ return 'suanggi_drive_tahun_' + String((currentUser && currentUser.nip) || '') + '_' + driveTahunIni_(); }
+function driveKunciFolder_(){ return 'suanggi_drive_tahun_' + String((currentUser && currentUser.nip) || '') + '_' + (driveNormEmail_(driveAkunKerja_()) || 'x') + '_' + driveTahunIni_(); }
 function driveIngatFolder_(idTahun){ try{ if(idTahun) SafeStorage.set(driveKunciFolder_(), idTahun); }catch(e){} }
 function driveBukaFolder_(id){ window.open(driveUrlFolder_(id), '_blank', 'noopener'); }
 function driveKabarBuka_(teks, idFolder){
@@ -4102,6 +4210,13 @@ function driveTombolHeader_(){
   var b = document.getElementById('btnDriveFolder'); if(!b) return;
   b.style.display = driveTersedia_() ? '' : 'none';
   if(!b.__terpasang){ b.__terpasang = true; b.addEventListener('click', driveKlikHeader_); }
+  var l = document.getElementById('driveAkunLabel');
+  if(l){
+    l.style.display = driveTersedia_() ? '' : 'none';
+    var k = driveAkunKerja_(); l.textContent = k ? '👤 ' + k + ' · ubah' : '👤 Atur akun Drive';
+    l.title = k ? 'Akun kerja Drive: ' + k : 'Belum ada akun kerja Drive';
+    if(!l.__terpasang){ l.__terpasang = true; l.addEventListener('click', driveDialogAkunKerja_); }
+  }
 }
 function driveKlikHeader_(){
   if(!driveTersedia_()) return;
@@ -4140,7 +4255,7 @@ function driveDialogFolder_(){
     if(p !== 'ya' || tombol.disabled) return;
     if(driveDalamAplikasi_()){ info('Buka lewat Chrome, Edge, atau Safari dulu ya.'); return; }
     tombol.disabled = true; tombol.textContent = 'Menghubungkan…';
-    driveMintaToken_().then(function(){ tombol.textContent = 'Menyiapkan folder…'; return driveSiapkanFolderTahun_(); })
+    driveMintaToken_().then(function(){ return driveAkunPastikan_(); }).then(function(ok){ if(!ok) throw new Error('akun Google belum sesuai akun kerja'); tombol.textContent = 'Menyiapkan folder…'; return driveSiapkanFolderTahun_(); })
     .then(function(id){ ov.remove(); kopKabar_('☁️ Folder SKP ' + driveTahunIni_() + ' siap di Drive', false); driveBukaFolder_(id); })
     .catch(function(er){
       tombol.disabled = false; tombol.textContent = 'Coba lagi';
