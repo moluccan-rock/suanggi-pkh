@@ -3240,6 +3240,7 @@ const previewModalOverlay = document.getElementById('previewModalOverlay');
 const previewModalBody = document.getElementById('previewModalBody');
 function openPreviewModal(){
 sinkronBulanTahun();
+try{ driveSiapkanOpsi_(); }catch(eO){}
 renderPreview(); // pastikan pratinjau memakai data terbaru
 previewModalBody.innerHTML = paperPagesToHtml(buildPaperPages());
 previewModalOverlay.classList.add('open');
@@ -3339,11 +3340,20 @@ if(i > 0) pdf.addPage('a4', 'portrait');
 pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
 }
 pdf.save(namaFilePdf());
+try{ window.__pdfBlobTerakhir = pdf.output('blob'); }catch(eB){ window.__pdfBlobTerakhir = null; }
 return true;
 }
 async function doPrintAsync(){
 if(!konfirmasiTanpaKop_()) return;
 const btn = document.getElementById('btnConfirmDownloadPdf');
+// Simpan ke Drive (opsional): minta izin SEKARANG, langsung dari klik, supaya jendela izin tidak diblokir
+let driveP = null, driveRencana = null;
+const cekDrive = document.getElementById('driveCek');
+if(driveTersedia_() && cekDrive && cekDrive.checked){
+  if(driveDalamAplikasi_()){ kopKabar_('Simpan ke Drive: buka aplikasi lewat Chrome/Safari dulu. PDF tetap diunduh.', true); }
+  else { driveRencana = driveRencanaNama_(); driveP = driveMintaToken_(); driveP.catch(function(){}); }
+}
+window.__pdfBlobTerakhir = null;
 setPrintBtnsState(true);
 if(btn){ btn.disabled = true; btn.textContent = 'Menyimpan PDF...'; }
 let engineReady = !!(window.html2canvas && window.jspdf && window.jspdf.jsPDF);
@@ -3385,6 +3395,16 @@ await waitForImagesReady(exportBox, 8000);
 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
 const ok = await renderPapersToPdf(exportBox);
 if(!ok) throw new Error('Komponen PDF tidak lengkap.');
+if(driveP && window.__pdfBlobTerakhir){
+  if(btn) btn.textContent = 'Menyimpan ke Drive...';
+  try{
+    await driveP;
+    const hasil = await driveSimpan_(window.__pdfBlobTerakhir, driveRencana);
+    if(hasil) kopKabar_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, false);
+  }catch(eD){
+    kopKabar_('PDF sudah diunduh, tetapi gagal disimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
+  }
+}
 closePreviewModal();
 }catch(err){
 console.error('Gagal menyimpan PDF:', err);
@@ -3918,4 +3938,157 @@ function kirimSudahBayar(){
     }
     else { st.className = 'bayar-status err'; st.textContent = r.message || 'Gagal mengirim.'; btn.disabled = false; }
   }).catch(function(err){ st.className = 'bayar-status err'; st.textContent = 'Gagal terhubung ke server: ' + err.message; btn.disabled = false; });
+}
+
+/* =================== SIMPAN PDF KE GOOGLE DRIVE PENGGUNA (opsional) ===================
+   - Izin hanya `drive.file`: aplikasi hanya melihat folder/file yang DIA buat sendiri.
+   - Yang disimpan hanya PDF laporan jadi. Foto/dokumen lain tidak diunggah.
+   - Struktur dibuat saat dibutuhkan: SKP <tahun> / <NN Bulan> / RHK <no> - <nama>.
+   - Fitur nonaktif otomatis bila GOOGLE_CLIENT_ID kosong. */
+var GOOGLE_CLIENT_ID = '818649839809-4p7idl193pplc3tpnv7418oo3m1fjqk4.apps.googleusercontent.com';   // <-- isi dengan OAuth Client ID (lihat PANDUAN-GOOGLE-DRIVE.md). Bukan rahasia.
+var DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+var DRIVE_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var driveTokenVal_ = null, driveTokenExp_ = 0, driveTokenClient_ = null, driveGisMuat_ = null;
+
+/* Masa uji coba: isi NIP yang boleh melihat opsi Drive. Kosongkan ([]) bila sudah dipublikasikan untuk semua pengguna. */
+var DRIVE_HANYA_NIP = ['198210102025211081'];
+function driveTersedia_(){
+  if(!GOOGLE_CLIENT_ID) return false;
+  if(!DRIVE_HANYA_NIP.length) return true;
+  return !!(currentUser && DRIVE_HANYA_NIP.indexOf(String(currentUser.nip)) >= 0);
+}
+function driveDalamAplikasi_(){ return /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Telegram|; wv\)|\bwv\b/i.test(navigator.userAgent || ''); }
+function driveMuatGis_(){
+  if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+  if(!driveGisMuat_) driveGisMuat_ = __loadScriptOnce('https://accounts.google.com/gsi/client', 9000).catch(function(e){ driveGisMuat_ = null; throw e; });
+  return driveGisMuat_;
+}
+/* Dipanggil langsung dari klik pengguna supaya jendela izin tidak diblokir browser. */
+function driveMintaToken_(){
+  if(driveTokenVal_ && Date.now() < driveTokenExp_ - 60000) return Promise.resolve(driveTokenVal_);
+  var minta = function(){
+    return new Promise(function(resolve, reject){
+      try{
+        if(!driveTokenClient_){
+          driveTokenClient_ = google.accounts.oauth2.initTokenClient({ client_id: GOOGLE_CLIENT_ID, scope: DRIVE_SCOPE, callback: function(){} });
+        }
+        driveTokenClient_.callback = function(r){
+          if(r && r.access_token){ driveTokenVal_ = r.access_token; driveTokenExp_ = Date.now() + (Number(r.expires_in) || 3600) * 1000; resolve(driveTokenVal_); }
+          else reject(new Error('izin ditolak'));
+        };
+        driveTokenClient_.error_callback = function(e){ reject(new Error((e && e.type) === 'popup_closed' ? 'jendela izin ditutup' : 'izin gagal')); };
+        driveTokenClient_.requestAccessToken({ prompt: '' });
+      }catch(e){ reject(e); }
+    });
+  };
+  // Pustaka sudah dimuat (dimuat lebih awal) -> minta izin SINKRON di dalam klik
+  if(window.google && google.accounts && google.accounts.oauth2) return minta();
+  return driveMuatGis_().then(minta);
+}
+function driveApi_(url, opsi){
+  opsi = opsi || {}; opsi.headers = Object.assign({ Authorization: 'Bearer ' + driveTokenVal_ }, opsi.headers || {});
+  return fetch(url, opsi).then(function(r){
+    if(r.status === 401){ driveTokenVal_ = null; throw new Error('izin kedaluwarsa, coba lagi'); }
+    if(!r.ok) return r.text().then(function(t){ throw new Error('Drive ' + r.status + (t ? ': ' + t.slice(0, 120) : '')); });
+    return r.json();
+  });
+}
+function driveQ_(s){ return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+function driveBersih_(t){
+  return String(t || '').replace(/[\/\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').replace(/^[\s.]+|[\s.]+$/g, '');
+}
+function drivePendek_(t, maks){
+  t = driveBersih_(t); if(t.length <= maks) return t;
+  var p = t.slice(0, maks), sp = p.lastIndexOf(' ');
+  return (sp > maks * 0.6 ? p.slice(0, sp) : p).replace(/[\s.,;:\-–]+$/g, '') + '…';
+}
+function driveKodeHuruf_(n){      // 0 -> '', 1 -> 'b', 2 -> 'c', ... 26 -> 'aa'
+  if(n <= 0) return '';
+  var k = n + 1, s = '';
+  while(k > 0){ var m = (k - 1) % 26; s = String.fromCharCode(97 + m) + s; k = Math.floor((k - 1) / 26); }
+  return ' ' + s;
+}
+function driveRencanaNama_(){
+  sinkronBulanTahun();
+  var item = getSelectedRhk(), aksi = getSelectedAksiText();
+  var bln = Math.max(0, DRIVE_BULAN.indexOf(state.bulan)), nn = ('0' + (bln + 1)).slice(-2);
+  var tahun = String(state.tahun || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4) || String(new Date().getFullYear());
+  var rhkNo = item ? item.no : '', rhkNama = item ? drivePendek_(item.rhk, 40) : '';
+  var folderRhk = 'RHK ' + rhkNo + (rhkNama ? ' - ' + rhkNama : '');
+  var dasar = tahun + '-' + nn + ' ' + folderRhk + (aksi ? ' - ' + drivePendek_(aksi, 50) : '');
+  return { folderTahun: 'SKP ' + tahun, folderBulan: nn + ' ' + (DRIVE_BULAN[bln] || ''), folderRhk: folderRhk, dasar: dasar.slice(0, 180) };
+}
+function driveFolder_(nama, induk){
+  var q = "name='" + driveQ_(nama) + "' and mimeType='application/vnd.google-apps.folder' and '" + induk + "' in parents and trashed=false";
+  return driveApi_('https://www.googleapis.com/drive/v3/files?fields=files(id)&pageSize=1&q=' + encodeURIComponent(q)).then(function(r){
+    if(r.files && r.files.length) return r.files[0].id;
+    return driveApi_('https://www.googleapis.com/drive/v3/files?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nama, mimeType: 'application/vnd.google-apps.folder', parents: [induk] }) }).then(function(c){ return c.id; });
+  });
+}
+function driveTanyaDuplikat_(nama){
+  return new Promise(function(resolve){
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:380px;width:100%;border-radius:14px;padding:18px;font:14px/1.5 system-ui,sans-serif;">' +
+      '<b style="font-size:16px;">Laporan ini sudah pernah disimpan</b><p style="margin:8px 0 14px;"></p>' +
+      '<button type="button" data-p="baru" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Simpan sebagai baru</button>' +
+      '<button type="button" data-p="ganti" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;">Ganti yang lama</button>' +
+      '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Lewati simpan ke Drive</button></div>';
+    ov.querySelector('p').textContent = nama + '. “Ganti yang lama” memperbarui file itu (versi sebelumnya tetap ada di riwayat versi Google Drive).';
+    ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p){ ov.remove(); resolve(p); } });
+    document.body.appendChild(ov);
+  });
+}
+function driveSimpan_(blob, rencana){
+  var idTahun, idBulan, idRhk;
+  return driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; return driveFolder_(rencana.folderBulan, idTahun); })
+  .then(function(id){ idBulan = id; return driveFolder_(rencana.folderRhk, idBulan); })
+  .then(function(id){
+    idRhk = id;
+    var q = "'" + idRhk + "' in parents and trashed=false and mimeType='application/pdf'";
+    return driveApi_('https://www.googleapis.com/drive/v3/files?fields=files(id,name)&pageSize=200&q=' + encodeURIComponent(q));
+  }).then(function(r){
+    var ada = {}; (r.files || []).forEach(function(f){ ada[f.name] = f.id; });
+    var asli = rencana.dasar + '.pdf';
+    var jalur = rencana.folderTahun + ' / ' + rencana.folderBulan + ' / ' + rencana.folderRhk;
+    var unggah = function(nama, idLama){
+      if(idLama){
+        return driveApi_('https://www.googleapis.com/upload/drive/v3/files/' + idLama + '?uploadType=media&fields=id,name,webViewLink', { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: blob })
+          .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: true }; });
+      }
+      var batas = 'sg' + Date.now().toString(36);
+      var meta = JSON.stringify({ name: nama, parents: [idRhk], mimeType: 'application/pdf' });
+      var body = new Blob(['--' + batas + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + batas + '\r\nContent-Type: application/pdf\r\n\r\n', blob, '\r\n--' + batas + '--'], { type: 'multipart/related; boundary=' + batas });
+      return driveApi_('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + batas }, body: body })
+        .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: false }; });
+    };
+    if(!ada[asli]) return unggah(asli, null);
+    return driveTanyaDuplikat_(asli).then(function(p){
+      if(p === 'batal') return null;
+      if(p === 'ganti') return unggah(asli, ada[asli]);
+      var n = 1; while(ada[rencana.dasar + driveKodeHuruf_(n) + '.pdf']) n++;
+      return unggah(rencana.dasar + driveKodeHuruf_(n) + '.pdf', null);
+    });
+  });
+}
+/* Opsi di jendela pratinjau */
+function driveSiapkanOpsi_(){
+  var kotak = document.getElementById('driveOpsi'); if(!kotak) return;
+  kotak.style.display = driveTersedia_() ? 'block' : 'none';
+  if(!driveTersedia_()) return;
+  var cek = document.getElementById('driveCek');
+  try{ cek.checked = SafeStorage.get('suanggi_drive_cek') === '1'; }catch(e){}
+  if(cek.checked) driveMuatGis_().catch(function(){});
+  if(!cek.__terpasang){
+    cek.__terpasang = true;
+    cek.addEventListener('change', function(){
+      try{ SafeStorage.set('suanggi_drive_cek', cek.checked ? '1' : '0'); }catch(e){}
+      var ket = document.getElementById('driveKet');
+      if(cek.checked){
+        if(driveDalamAplikasi_()){ ket.textContent = '⚠️ Buka aplikasi lewat Chrome/Safari (bukan dari dalam WhatsApp/Telegram) agar login Google bisa dipakai.'; }
+        else { ket.textContent = 'Hanya PDF laporan yang disimpan, ke Drive milikmu sendiri.'; driveMuatGis_().catch(function(){}); }
+      } else ket.textContent = 'Hanya PDF laporan yang disimpan, ke Drive milikmu sendiri.';
+    });
+  }
 }
