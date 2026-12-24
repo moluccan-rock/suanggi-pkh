@@ -3405,7 +3405,8 @@ async function buatPdfBlob_(mode, btn){
 }
 /* ================= GERBANG LOADING (kaca + wallpaper awal, gaya "dokumen terbang") ================= */
 var GB_TAHAP = { drive: ['Menyiapkan halaman', 'Membuat PDF', 'Menghubungkan ke Drive', 'Menyiapkan folder SKP', 'Mengunggah file'],
-                 unduh: ['Menyiapkan halaman', 'Membuat PDF', 'Menyimpan ke perangkat'] };
+                 unduh: ['Menyiapkan halaman', 'Membuat PDF', 'Menyimpan ke perangkat'],
+                 progres: ['Menghubungkan ke Drive', 'Memeriksa akun Google', 'Membaca laporan di Drive'] };
 var gb_ = { el: null, mode: 'drive', tampil: 0, target: 0, atas: 0, tahap: 0, timer: null, ulang: null, idFolder: '' };
 function gerbangEl_(){
   if(gb_.el) return gb_.el;
@@ -3434,8 +3435,8 @@ function gerbangGambar_(){
 function gerbangBuka_(mode){
   var el = gerbangEl_(); gb_.mode = mode; gb_.tampil = 0; gb_.target = 0; gb_.atas = 6; gb_.tahap = 0; gb_.ulang = null; gb_.idFolder = '';
   el.classList.remove('gb-selesai', 'gb-gagal'); el.classList.add('gb-on');
-  el.querySelector('.gb-jdl').textContent = mode === 'drive' ? 'Menyimpan ke Google Drive' : 'Membuat PDF';
-  el.querySelector('.gb-tujuan').textContent = mode === 'drive' ? '☁️' : '💾';
+  el.querySelector('.gb-jdl').textContent = mode === 'drive' ? 'Menyimpan ke Google Drive' : mode === 'progres' ? 'Memuat progres laporan' : 'Membuat PDF';
+  el.querySelector('.gb-tujuan').textContent = mode === 'drive' ? '☁️' : mode === 'progres' ? '📊' : '💾';
   ['.gb-t1', '.gb-t3'].forEach(function(q){ el.querySelector(q).style.display = 'none'; });
   el.querySelector('.gb-catat').style.display = ''; gerbangGambar_();
   clearInterval(gb_.timer);
@@ -4298,6 +4299,194 @@ function driveDialogAkunKerja_(){
   if(!driveDalamAplikasi_()) driveMuatGis_().catch(function(){});
 }
 
+
+/* =================== PROGRES LAPORAN DI DRIVE =================== */
+var PROGRES_TARGET = { 1: 1, 2: 15, 3: 2, 4: 2, 5: 3, 6: 1, 7: 1, 8: 2, 9: 1 };   // target laporan per RHK tiap bulan
+var prog_ = { data: [], tahun: 0, buka: {}, el: null };
+function progresEsc_(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(m){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
+function progresDaftarRhk_(){
+  var l = (typeof JABATAN_DATA !== 'undefined' && state && JABATAN_DATA[state.jabatan]) || [];
+  var n = l.map(function(r){ return r.no; }).filter(function(x){ return PROGRES_TARGET[x]; });
+  return n.length ? n : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+}
+function progresLink_(id){ return 'https://drive.google.com/file/d/' + id + '/view?usp=sharing'; }
+function progresHalaman_(q, kolom){
+  var hasil = [];
+  function ambil(tok){
+    var u = 'https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=' + encodeURIComponent('nextPageToken,files(' + kolom + ')') + '&q=' + encodeURIComponent(q) + (tok ? '&pageToken=' + encodeURIComponent(tok) : '');
+    return driveApi_(u).then(function(r){ hasil = hasil.concat(r.files || []); return r.nextPageToken ? ambil(r.nextPageToken) : hasil; });
+  }
+  return ambil('');
+}
+/* Membaca semua folder & PDF buatan aplikasi ini (izin drive.file hanya memperlihatkan file buatan aplikasi), lalu memetakan SKP > bulan > RHK. */
+function progresMuat_(){
+  return Promise.all([
+    progresHalaman_("mimeType='application/vnd.google-apps.folder' and trashed=false", 'id,name,parents'),
+    progresHalaman_("mimeType='application/pdf' and trashed=false", 'id,name,parents,createdTime,shared')
+  ]).then(function(h){
+    var fol = {}; h[0].forEach(function(f){ fol[f.id] = f; });
+    var out = [];
+    h[1].forEach(function(p){
+      var rhk = fol[(p.parents || [])[0]]; if(!rhk) return;
+      var mr = /^RHK (\d+)/.exec(rhk.name); if(!mr) return;
+      var bul = fol[(rhk.parents || [])[0]]; if(!bul) return;
+      var mb = /^(\d{2}) /.exec(bul.name); if(!mb) return;
+      var th = fol[(bul.parents || [])[0]]; if(!th) return;
+      var mt = /^SKP (\d{4})$/.exec(th.name); if(!mt) return;
+      out.push({ id: p.id, nama: p.name, tahun: +mt[1], bulan: (+mb[1]) - 1, rhk: +mr[1], tgl: p.createdTime || '', pub: !!p.shared });
+    });
+    out.sort(function(a, b){ return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0; });
+    return out;
+  });
+}
+function progresKlik_(){
+  if(!driveTersedia_()) return;
+  if(driveDalamAplikasi_()){ kopKabar_('Buka aplikasi lewat Chrome, Edge, atau Safari dulu (bukan dari dalam WhatsApp/Telegram).', true); return; }
+  var tokenP = driveMintaToken_(); tokenP.catch(function(){});     // izin diminta langsung dari klik
+  gerbangBuka_('progres'); gerbangTahap_(0, 0, 25);
+  tokenP.then(function(){ gerbangTahap_(1, 25, 40); return driveAkunPastikan_(); })
+  .then(function(ok){ if(!ok) throw new Error('akun Google belum sesuai akun kerja'); gerbangTahap_(2, 40, 96); return progresMuat_(); })
+  .then(function(d){ prog_.data = d; if(!prog_.tahun) prog_.tahun = new Date().getFullYear(); gerbangTutup_(); progresBuka_(); })
+  .catch(function(er){
+    var m = String((er && er.message) || 'kendala');
+    if(/popup|access_denied|izin|ditolak|closed|blocked/i.test(m)) m = 'Izin Google belum diberikan. Pastikan jendela izin tidak diblokir, lalu coba lagi.';
+    gerbangGagal_(m.slice(0, 140), progresKlik_);
+  });
+}
+function progresMuatUlang_(){
+  var tokenP = driveMintaToken_(); tokenP.catch(function(){});
+  var tb = prog_.el && prog_.el.querySelector('[data-pa=ulang]'); if(tb){ tb.disabled = true; tb.textContent = 'Memuat…'; }
+  tokenP.then(function(){ return progresMuat_(); }).then(function(d){ prog_.data = d; progresGambar_(); kopKabar_('Progres diperbarui ✔', false); })
+  .catch(function(er){ if(tb){ tb.disabled = false; tb.textContent = '🔄 Muat ulang'; } kopKabar_('Gagal memuat ulang: ' + String((er && er.message) || '').slice(0, 80), true); });
+}
+function progresBuka_(){
+  if(!prog_.el){
+    var el = document.createElement('div'); el.className = 'pr-pop';
+    el.innerHTML = '<div class="pr-kartu"><div class="pr-kh"><h2>📊 Progres Laporan di Drive</h2><div class="pr-thn"><button type="button" data-pa="mundur">◀</button><b data-pt></b><button type="button" data-pa="maju">▶</button></div><button type="button" class="pr-ul" data-pa="ulang">🔄 Muat ulang</button><button type="button" class="pr-x" data-pa="tutup" aria-label="Tutup">✕</button></div><div class="pr-kb"></div><div class="pr-cat"></div></div>';
+    document.body.appendChild(el); prog_.el = el;
+    el.addEventListener('click', progresKlikIsi_);
+  }
+  prog_.el.classList.add('pr-on'); document.body.classList.add('pr-terbuka'); progresGambar_();
+}
+function progresTutup_(){ if(prog_.el) prog_.el.classList.remove('pr-on'); document.body.classList.remove('pr-terbuka'); }
+function progresGambar_(){
+  var el = prog_.el; if(!el) return;
+  var th = prog_.tahun, nos = progresDaftarRhk_(), now = new Date(), nY = now.getFullYear(), nM = now.getMonth();
+  var F = prog_.data.filter(function(f){ return f.tahun === th; });
+  var tot = nos.reduce(function(a, r){ return a + PROGRES_TARGET[r]; }, 0);
+  var batas = th < nY ? 11 : th > nY ? -1 : nM, wj = (batas + 1) * tot, ada = 0, lengkap = 0;
+  var hit = function(m, r){ return F.filter(function(f){ return f.bulan === m && f.rhk === r; }); };
+  for(var m = 0; m <= batas; m++){ var t = 0; nos.forEach(function(r){ t += Math.min(PROGRES_TARGET[r], hit(m, r).length); }); ada += t; if(t === tot) lengkap++; }
+  var pr = wj ? Math.round(ada / wj * 100) : 0, kur = Math.max(0, wj - ada);
+  var h = '<div class="pr-ring"><div class="pr-sm"><small>Laporan sesuai target</small><b>' + ada + ' <span>/ ' + wj + '</span></b></div><div class="pr-sm"><small>Bulan lengkap</small><b>' + lengkap + ' <span>/ ' + (batas + 1) + '</span></b></div><div class="pr-sm"><small>Masih kurang</small><b>' + kur + ' <span>laporan</span></b></div></div>';
+  h += '<div class="pr-bar"><div style="width:' + pr + '%"></div></div><div class="pr-bar2">' + pr + '% target terpenuhi sampai bulan ini</div>';
+  if(!F.length) h += '<div class="pr-kosong">' + (th > nY ? 'Belum ada laporan untuk tahun ' + th + '. Folder dibuat otomatis saat laporan pertama disimpan.' : 'Belum ada laporan tersimpan untuk tahun ' + th + '.') + '</div>';
+  for(var mm = 0; mm < 12; mm++){
+    var lewat = (th < nY || (th === nY && mm <= nM)), kini = (th === nY && mm === nM), fm = F.filter(function(f){ return f.bulan === mm; });
+    var jum = 0, cp = '';
+    nos.forEach(function(r){ var n = hit(mm, r).length; jum += Math.min(PROGRES_TARGET[r], n); cp += '<i class="' + (n >= PROGRES_TARGET[r] ? 'f' : n > 0 ? 'p' : '') + '" title="RHK ' + r + ': ' + n + ' dari ' + PROGRES_TARGET[r] + '"><small>RHK ' + r + '</small><b>' + n + '/' + PROGRES_TARGET[r] + '</b></i>'; });
+    var st = !lewat ? '<span class="pr-st blm">—</span>' : jum === tot ? '<span class="pr-st ok">✓ Lengkap ' + jum + '/' + tot + '</span>' : jum > 0 ? '<span class="pr-st sb">Sebagian ' + jum + '/' + tot + '</span>' : '<span class="pr-st ' + (kini ? 'kini' : 'blm') + '">' + (kini ? 'Bulan ini · ' : '') + 'Belum 0/' + tot + '</span>';
+    var kb = th + '-' + mm;
+    h += '<div class="pr-bln' + (prog_.buka[kb] ? ' pr-buka' : '') + '" data-k="' + kb + '"><div class="pr-bh"><span class="pr-nm">' + DRIVE_BULAN[mm] + '</span>' + st + (lewat ? '<span class="pr-cp" style="--k:' + nos.length + '">' + cp + '</span>' : '') + '</div><div class="pr-bd">';
+    if(!lewat) h += '<div class="pr-kosong">Bulan ini belum tiba.</div>';
+    else {
+      nos.forEach(function(r){
+        var fr = hit(mm, r), n = fr.length, cc = n >= PROGRES_TARGET[r] ? 'f' : n > 0 ? 'p' : 'k', kr = kb + '-' + r;
+        h += '<div class="pr-rh' + (prog_.buka[kr] ? ' pr-buka' : '') + '" data-k="' + kr + '"><div class="pr-rt"><b>RHK ' + r + '</b><span class="pr-c ' + cc + '">' + n + ' / ' + PROGRES_TARGET[r] + '</span>' + (n < PROGRES_TARGET[r] ? '<span class="pr-kur">kurang ' + (PROGRES_TARGET[r] - n) + ' laporan</span>' : '<span class="pr-kur pr-hj">✓ terpenuhi</span>') + (n ? '<button type="button" class="pr-sa" data-pa="semuarhk" data-m="' + mm + '" data-r="' + r + '">🔗 Salin semua (' + n + ')</button>' : '') + '</div><div class="pr-rb">';
+        fr.forEach(function(f){
+          var d = f.tgl ? new Date(f.tgl) : null;
+          h += '<div class="pr-fl"><div class="pr-ket"><b>' + progresEsc_(f.nama) + '</b><span>' + (d ? 'Disimpan ' + d.getDate() + ' ' + DRIVE_BULAN[d.getMonth()] + ' ' + d.getFullYear() : '') + '<span class="pr-lbl ' + (f.pub ? 'pub' : 'pri') + '">' + (f.pub ? '🔓 Siapa saja dengan link' : '🔒 Pribadi') + '</span></span></div><div class="pr-ab"><button type="button" data-pa="bukafile" data-i="' + progresEsc_(f.id) + '">Buka</button><button type="button" class="k" data-pa="salin" data-i="' + progresEsc_(f.id) + '">🔗 Salin link</button>' + (f.pub ? '<button type="button" data-pa="kunci" data-i="' + progresEsc_(f.id) + '">Kunci</button>' : '') + '</div></div>';
+        });
+        if(!n) h += '<div class="pr-kosong">Belum ada laporan untuk RHK ini.</div>';
+        h += '</div></div>';
+      });
+      if(fm.length) h += '<div class="pr-semua"><button type="button" data-pa="semuabln" data-m="' + mm + '">🔗 Salin semua link bulan ini (' + fm.length + ')</button></div>';
+    }
+    h += '</div></div>';
+  }
+  el.querySelector('.pr-kb').innerHTML = h;
+  el.querySelector('[data-pt]').textContent = th;
+  var tbl = el.querySelector('[data-pa=ulang]'); tbl.disabled = false; tbl.textContent = '🔄 Muat ulang';
+  el.querySelector('.pr-cat').textContent = 'Target tiap bulan: ' + nos.map(function(r){ return 'RHK' + r + '=' + PROGRES_TARGET[r]; }).join(' · ') + ' (total ' + tot + '). Hanya laporan yang disimpan lewat aplikasi ini yang dihitung.';
+}
+function progresCari_(id){ return prog_.data.filter(function(f){ return f.id === id; })[0]; }
+function progresDaftar_(m, r){ return prog_.data.filter(function(f){ return f.tahun === prog_.tahun && f.bulan === m && (r == null || f.rhk === r); }); }
+function progresKonfirmasi_(jumlah){
+  return new Promise(function(resolve){
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;"><b style="font-size:16px;">Buat link bisa dibuka siapa saja?</b>' +
+      '<p style="margin:8px 0 0;" data-i></p><div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;margin:10px 0;font-size:13px;">Laporan mungkin memuat data warga. Jangan bagikan link kepada pihak yang tidak berhak. Kamu bisa menguncinya kembali kapan saja lewat tombol Kunci.</div>' +
+      '<button type="button" data-p="y" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Ya, buat link terbuka</button><button type="button" data-p="n" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal</button></div>';
+    ov.querySelector('[data-i]').textContent = jumlah + ' file akan diatur menjadi "siapa saja yang memiliki link dapat melihat".';
+    ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p || e.target === ov){ ov.remove(); resolve(p === 'y'); } });
+    document.body.appendChild(ov);
+  });
+}
+function progresBagikan_(list){
+  var pri = list.filter(function(f){ return !f.pub; });
+  if(!pri.length) return Promise.resolve(true);
+  return progresKonfirmasi_(pri.length).then(function(y){
+    if(!y) return false;
+    kopKabar_('Mengatur akses link…', false);
+    var i = 0;
+    function jalan(){
+      var grup = pri.slice(i, i + 4); i += 4; if(!grup.length) return Promise.resolve(true);
+      return Promise.all(grup.map(function(f){
+        return driveApi_('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '/permissions?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'reader', type: 'anyone' }) }).then(function(){ f.pub = true; });
+      })).then(jalan);
+    }
+    return jalan().catch(function(er){
+      var m = String((er && er.message) || '');
+      kopKabar_(/403|forbidden|sharing|cannotShare/i.test(m) ? 'Akun Google-mu melarang berbagi link ke luar (kebijakan organisasi). Hubungi admin akunmu.' : 'Gagal mengatur akses link: ' + m.slice(0, 80), true);
+      return false;
+    });
+  });
+}
+function progresKunci_(f){
+  return driveApi_('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '/permissions?fields=permissions(id,type)').then(function(r){
+    var hapus = (r.permissions || []).filter(function(p){ return p.type === 'anyone'; });
+    return Promise.all(hapus.map(function(p){
+      return fetch('https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(f.id) + '/permissions/' + encodeURIComponent(p.id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + driveTokenVal_ } })
+        .then(function(x){ if(!x.ok && x.status !== 404) throw new Error('Drive ' + x.status); });
+    }));
+  }).then(function(){ f.pub = false; });
+}
+function progresSalin_(teks, jumlah){
+  var ok = function(){ kopKabar_((jumlah > 1 ? jumlah + ' link disalin' : 'Link disalin') + ' ✔ (dapat dibuka siapa saja)', false); };
+  var ulang = function(){
+    var ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
+    ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:420px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;"><b style="font-size:16px;">Salin link</b><p style="margin:6px 0 8px;">Browser tidak mengizinkan salin otomatis. Tekan lama / blok teks di bawah lalu salin.</p><textarea readonly style="width:100%;height:140px;box-sizing:border-box;border:1.5px solid #9ca3af;border-radius:10px;padding:8px;font-size:12.5px;"></textarea><button type="button" style="width:100%;padding:10px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-top:8px;cursor:pointer;">Tutup</button></div>';
+    var ta = ov.querySelector('textarea'); ta.value = teks;
+    ov.querySelector('button').addEventListener('click', function(){ ov.remove(); });
+    document.body.appendChild(ov); ta.focus(); ta.select();
+  };
+  try{ navigator.clipboard.writeText(teks).then(ok, ulang); }catch(e){ ulang(); }
+}
+function progresKlikIsi_(e){
+  var t = e.target, b = t.closest && t.closest('[data-pa]');
+  if(b){
+    var a = b.getAttribute('data-pa');
+    if(a === 'tutup'){ progresTutup_(); return; }
+    if(a === 'mundur'){ prog_.tahun--; progresGambar_(); return; }
+    if(a === 'maju'){ prog_.tahun++; progresGambar_(); return; }
+    if(a === 'ulang'){ progresMuatUlang_(); return; }
+    var f = progresCari_(b.getAttribute('data-i'));
+    if(a === 'bukafile' && f){ window.open(progresLink_(f.id), '_blank', 'noopener'); }
+    if(a === 'salin' && f){ progresBagikan_([f]).then(function(ok){ if(ok){ progresSalin_(progresLink_(f.id), 1); progresGambar_(); } }); }
+    if(a === 'kunci' && f){ progresKunci_(f).then(function(){ kopKabar_('Dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
+    if(a === 'semuarhk' || a === 'semuabln'){
+      var L = progresDaftar_(+b.getAttribute('data-m'), a === 'semuarhk' ? +b.getAttribute('data-r') : null);
+      progresBagikan_(L).then(function(ok){ if(ok){ progresSalin_(L.map(function(x){ return x.nama + '\n' + progresLink_(x.id); }).join('\n\n'), L.length); progresGambar_(); } });
+    }
+    e.stopPropagation(); return;
+  }
+  var rh = t.closest && t.closest('.pr-rh'); if(rh){ var k = rh.getAttribute('data-k'); prog_.buka[k] = !prog_.buka[k]; rh.classList.toggle('pr-buka'); return; }
+  var bl = t.closest && t.closest('.pr-bln'); if(bl){ var k2 = bl.getAttribute('data-k'); prog_.buka[k2] = !prog_.buka[k2]; bl.classList.toggle('pr-buka'); return; }
+  if(t === prog_.el) progresTutup_();
+}
+
 /* Tombol buka folder Drive */
 function driveUrlFolder_(id){ return 'https://drive.google.com/drive/folders/' + encodeURIComponent(id); }
 function driveTahunIni_(){ return String((typeof state !== 'undefined' && state.tahun) || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4) || String(new Date().getFullYear()); }
@@ -4323,6 +4512,8 @@ function driveTombolHeader_(){
   var b = document.getElementById('btnDriveFolder'); if(!b) return;
   b.style.display = driveTersedia_() ? '' : 'none';
   if(!b.__terpasang){ b.__terpasang = true; b.addEventListener('click', driveKlikHeader_); }
+  var pb = document.getElementById('btnProgres');
+  if(pb){ pb.style.display = driveTersedia_() ? '' : 'none'; if(!pb.__terpasang){ pb.__terpasang = true; pb.addEventListener('click', progresKlik_); } }
   var l = document.getElementById('driveAkunLabel');
   if(l){
     l.style.display = driveTersedia_() ? '' : 'none';
