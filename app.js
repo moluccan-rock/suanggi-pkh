@@ -3358,6 +3358,7 @@ windowWidth: paperEls[i].offsetWidth
 const imgData = canvas.toDataURL('image/jpeg', 0.98);
 if(i > 0) pdf.addPage('a4', 'portrait');
 pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+try{ if(typeof window.__pdfProg === 'function') window.__pdfProg(i + 1, paperEls.length); }catch(eP){}
 }
 if(!window.__pdfTanpaUnduh) pdf.save(namaFilePdf());
 try{ window.__pdfBlobTerakhir = pdf.output('blob'); }catch(eB){ window.__pdfBlobTerakhir = null; }
@@ -3402,13 +3403,72 @@ async function buatPdfBlob_(mode, btn){
     exportBox.remove();
   }
 }
+/* ================= GERBANG LOADING (kaca + wallpaper awal, gaya "dokumen terbang") ================= */
+var GB_TAHAP = { drive: ['Menyiapkan halaman', 'Membuat PDF', 'Menghubungkan ke Drive', 'Menyiapkan folder SKP', 'Mengunggah file'],
+                 unduh: ['Menyiapkan halaman', 'Membuat PDF', 'Menyimpan ke perangkat'] };
+var gb_ = { el: null, mode: 'drive', tampil: 0, target: 0, atas: 0, tahap: 0, timer: null, ulang: null, idFolder: '' };
+function gerbangEl_(){
+  if(gb_.el) return gb_.el;
+  var el = document.createElement('div'); el.className = 'gb-gerbang'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = '<div class="gb-kartu"><div class="gb-vis"><div class="gb-jalur"><span class="gb-dok">📄</span><span class="gb-garis"></span><span class="gb-kirim">📄</span><span class="gb-tujuan">☁️</span></div>' +
+    '<div class="gb-batang"><div></div></div><div class="gb-pers">0%</div></div>' +
+    '<svg class="gb-cek" viewBox="0 0 90 90"><circle cx="45" cy="45" r="40"/><path d="M28 47l12 12 23-26"/></svg>' +
+    '<svg class="gb-silang" viewBox="0 0 90 90"><circle cx="45" cy="45" r="40"/><path d="M30 30l30 30M60 30L30 60"/></svg>' +
+    '<div class="gb-jdl"></div><div class="gb-tahap" aria-live="polite"></div><ul class="gb-daftar"></ul><div class="gb-catat">Mohon tunggu, jangan tutup halaman ini.</div>' +
+    '<div class="gb-tombol"><button type="button" class="gb-t1" style="display:none"></button><button type="button" class="gb-t3" style="display:none">Coba lagi</button><button type="button" class="gb-t2">Tutup</button></div></div>';
+  document.body.appendChild(el); gb_.el = el;
+  el.querySelector('.gb-t2').addEventListener('click', gerbangTutup_);
+  el.querySelector('.gb-t1').addEventListener('click', function(){ if(gb_.idFolder) driveBukaFolder_(gb_.idFolder); gerbangTutup_(); });
+  el.querySelector('.gb-t3').addEventListener('click', function(){ var f = gb_.ulang; gerbangTutup_(); if(f) f(); });
+  return el;
+}
+function gerbangGambar_(){
+  var el = gb_.el; if(!el) return;
+  var p = Math.max(0, Math.min(100, gb_.tampil)), n = GB_TAHAP[gb_.mode].length, idx = Math.min(gb_.tahap, n - 1);
+  el.querySelector('.gb-pers').textContent = Math.round(p) + '%';
+  el.querySelector('.gb-batang > div').style.width = p + '%';
+  el.querySelector('.gb-daftar').innerHTML = GB_TAHAP[gb_.mode].map(function(t, i){
+    var ok = i < idx || p >= 100; return '<li class="' + (ok ? 'ok' : i === idx ? 'now' : '') + '"><i>' + (ok ? '✓' : '') + '</i>' + t + '</li>'; }).join('');
+  el.querySelector('.gb-tahap').textContent = p >= 100 ? '' : GB_TAHAP[gb_.mode][idx] + '…';
+}
+function gerbangBuka_(mode){
+  var el = gerbangEl_(); gb_.mode = mode; gb_.tampil = 0; gb_.target = 0; gb_.atas = 6; gb_.tahap = 0; gb_.ulang = null; gb_.idFolder = '';
+  el.classList.remove('gb-selesai', 'gb-gagal'); el.classList.add('gb-on');
+  el.querySelector('.gb-jdl').textContent = mode === 'drive' ? 'Menyimpan ke Google Drive' : 'Membuat PDF';
+  el.querySelector('.gb-tujuan').textContent = mode === 'drive' ? '☁️' : '💾';
+  ['.gb-t1', '.gb-t3'].forEach(function(q){ el.querySelector(q).style.display = 'none'; });
+  el.querySelector('.gb-catat').style.display = ''; gerbangGambar_();
+  clearInterval(gb_.timer);
+  gb_.timer = setInterval(function(){
+    if(gb_.target < gb_.atas) gb_.target = Math.min(gb_.atas, gb_.target + 0.08);   // merayap pelan selama tahap berjalan
+    var d = gb_.target - gb_.tampil; if(d > 0.05) gb_.tampil += Math.max(0.15, d * 0.18);
+    gerbangGambar_();
+  }, 60);
+}
+function gerbangTahap_(idx, dari, sampai){ if(!gb_.el) return; gb_.tahap = idx; gb_.target = Math.max(gb_.target, dari); gb_.atas = Math.max(dari, sampai - 1); }
+function gerbangPersen_(p){ if(!gb_.el) return; gb_.target = Math.max(gb_.target, Math.min(100, p)); gb_.atas = Math.max(gb_.atas, gb_.target); }
+function gerbangAkhir_(kelas, judul, ket){
+  clearInterval(gb_.timer); var el = gb_.el; if(!el) return;
+  gb_.target = gb_.tampil = (kelas === 'gb-selesai') ? 100 : gb_.tampil; gerbangGambar_();
+  el.classList.add(kelas); el.querySelector('.gb-jdl').textContent = judul;
+  el.querySelector('.gb-tahap').textContent = ket || ''; el.querySelector('.gb-daftar').innerHTML = ''; el.querySelector('.gb-catat').style.display = 'none';
+}
+function gerbangSukses_(judul, ket, idFolder){
+  gerbangAkhir_('gb-selesai', judul, ket); gb_.idFolder = idFolder || '';
+  var t1 = gb_.el.querySelector('.gb-t1'); t1.textContent = '📂 Buka folder'; t1.style.display = idFolder ? '' : 'none';
+}
+function gerbangGagal_(pesan, ulang){
+  gerbangAkhir_('gb-gagal', 'Belum berhasil', pesan); gb_.ulang = ulang || null;
+  gb_.el.querySelector('.gb-t3').style.display = ulang ? '' : 'none';
+}
+function gerbangTutup_(){ clearInterval(gb_.timer); if(gb_.el) gb_.el.classList.remove('gb-on', 'gb-selesai', 'gb-gagal'); }
+
 /* mode 'unduh' = simpan ke perangkat saja; 'drive' = simpan ke Google Drive saja.
    PDF yang sudah jadi disimpan sementara selama pratinjau terbuka, sehingga tombol satunya tidak perlu membuat ulang. */
 async function doPrintAsync(mode){
   mode = (mode === 'drive') ? 'drive' : 'unduh';
   if(!konfirmasiTanpaKop_()) return;
   const btnU = document.getElementById('btnConfirmDownloadPdf'), btnD = document.getElementById('btnSimpanDrive');
-  const btn = mode === 'drive' ? btnD : btnU;
   let driveP = null, driveRencana = null;
   if(mode === 'drive'){
     if(!driveTersedia_()) return;
@@ -3418,37 +3478,44 @@ async function doPrintAsync(mode){
   }
   const sibuk = function(b){ [btnU, btnD].forEach(function(x){ if(x) x.disabled = b; }); setPrintBtnsState(b); };
   sibuk(true);
-  if(btn) btn.textContent = mode === 'drive' ? 'Menyiapkan…' : 'Menyimpan PDF...';
+  gerbangBuka_(mode);
+  const batasPdf = (mode === 'drive') ? 45 : 92;     // persen saat PDF selesai dibuat
+  window.__pdfProg = function(i, n){ gerbangTahap_(1, 6 + (batasPdf - 6) * (i / n), 6 + (batasPdf - 6) * ((i + 1) / n)); gerbangPersen_(6 + (batasPdf - 6) * (i / n)); };
   try{
     let blob = window.__pdfBlobModal || null;
     const dariCache = !!blob;
     if(!blob){
-      blob = await buatPdfBlob_(mode, btn);
-      if(!blob) return;
+      gerbangTahap_(0, 0, 6);
+      blob = await buatPdfBlob_(mode, null);
+      if(!blob){ gerbangTutup_(); return; }
       window.__pdfBlobModal = blob;
-    }
+    } else { gerbangTahap_(1, batasPdf, batasPdf + 1); gerbangPersen_(batasPdf); }
     if(mode === 'unduh'){
+      gerbangTahap_(2, 92, 99);
       if(dariCache) unduhBlob_(blob);   // render baru sudah otomatis terunduh
-      kopKabar_('✅ PDF diunduh ke perangkat', false);
+      gerbangSukses_('PDF berhasil diunduh', 'Berkas ada di folder Unduhan perangkatmu', '');
       return;
     }
-    if(btn) btn.textContent = 'Menyimpan ke Drive...';
     try{
+      gerbangTahap_(2, 45, 55);
       await driveP;
       const akunOk = await driveAkunPastikan_();
-      if(!akunOk){ kopKabar_('Tidak disimpan ke Drive: akun Google belum sesuai akun kerja.', true); return; }
+      if(!akunOk){ gerbangGagal_('Tidak disimpan ke Drive karena akun Google belum sesuai akun kerja.', function(){ doPrintAsync('drive'); }); return; }
       const hasil = await driveSimpan_(blob, driveRencana);
       if(hasil){
         driveIngatFolder_(hasil.idTahun);
-        driveKabarBuka_('☁️ ' + (hasil.diganti ? 'Diperbarui' : 'Tersimpan') + ' di Drive: ' + hasil.jalur, hasil.idRhk);
-      }
+        gerbangSukses_(hasil.diganti ? 'Diperbarui di Google Drive' : 'Tersimpan di Google Drive', hasil.jalur, hasil.idRhk);
+      } else { gerbangTutup_(); kopKabar_('Penyimpanan ke Drive dilewati.', false); }
     }catch(eD){
-      kopKabar_('Gagal menyimpan ke Drive (' + String((eD && eD.message) || 'kendala').slice(0, 90) + ').', true);
+      var m = String((eD && eD.message) || 'kendala');
+      if(/popup|access_denied|izin|ditolak|closed|blocked/i.test(m)) m = 'Izin Google belum diberikan. Pastikan jendela izin tidak diblokir, lalu coba lagi.';
+      gerbangGagal_(m.slice(0, 140), function(){ doPrintAsync('drive'); });
     }
   }catch(err){
     console.error('Gagal menyimpan PDF:', err);
-    alert('Terjadi kendala saat menyimpan PDF. Silakan coba lagi. Jika masalah berlanjut, coba kurangi ukuran/jumlah foto dokumentasi lalu ulangi.');
+    gerbangGagal_('Terjadi kendala saat membuat PDF. Coba lagi; bila berlanjut, kurangi jumlah atau ukuran foto dokumentasi.', function(){ doPrintAsync(mode); });
   }finally{
+    window.__pdfProg = null;
     sibuk(false);
     if(btnU) btnU.textContent = '⬇️ Unduh PDF';
     if(btnD) btnD.textContent = '☁️ Simpan ke Google Drive';
@@ -4084,12 +4151,29 @@ function driveTanyaDuplikat_(nama){
     document.body.appendChild(ov);
   });
 }
+function driveUnggahXhr_(url, metode, header, body){
+  return new Promise(function(resolve, reject){
+    var x = new XMLHttpRequest();
+    x.open(metode, url);
+    x.setRequestHeader('Authorization', 'Bearer ' + driveTokenVal_);
+    Object.keys(header || {}).forEach(function(k){ x.setRequestHeader(k, header[k]); });
+    x.upload.onprogress = function(e){ if(e.lengthComputable){ try{ gerbangPersen_(76 + 23 * (e.loaded / e.total)); }catch(eG){} } };
+    x.onload = function(){
+      if(x.status === 401){ driveTokenVal_ = null; reject(new Error('izin kedaluwarsa, coba lagi')); return; }
+      if(x.status < 200 || x.status >= 300){ reject(new Error('Drive ' + x.status + (x.responseText ? ': ' + x.responseText.slice(0, 120) : ''))); return; }
+      try{ resolve(JSON.parse(x.responseText)); }catch(e){ reject(new Error('jawaban Drive tidak terbaca')); }
+    };
+    x.onerror = function(){ reject(new Error('koneksi terputus')); };
+    x.send(body);
+  });
+}
 function driveSimpan_(blob, rencana){
   var idTahun, idBulan, idRhk;
-  return driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; return driveFolder_(rencana.folderBulan, idTahun); })
-  .then(function(id){ idBulan = id; return driveFolder_(rencana.folderRhk, idBulan); })
+  try{ gerbangTahap_(3, 55, 74); }catch(eG){}
+  return driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; try{ gerbangPersen_(62); }catch(eG){} return driveFolder_(rencana.folderBulan, idTahun); })
+  .then(function(id){ idBulan = id; try{ gerbangPersen_(68); }catch(eG){} return driveFolder_(rencana.folderRhk, idBulan); })
   .then(function(id){
-    idRhk = id;
+    idRhk = id; try{ gerbangPersen_(74); }catch(eG){}
     var q = "'" + idRhk + "' in parents and trashed=false and mimeType='application/pdf'";
     return driveApi_('https://www.googleapis.com/drive/v3/files?fields=files(id,name)&pageSize=200&q=' + encodeURIComponent(q));
   }).then(function(r){
@@ -4097,14 +4181,15 @@ function driveSimpan_(blob, rencana){
     var asli = rencana.dasar + '.pdf';
     var jalur = rencana.folderTahun + ' / ' + rencana.folderBulan + ' / ' + rencana.folderRhk;
     var unggah = function(nama, idLama){
+      try{ gerbangTahap_(4, 76, 99); }catch(eG){}
       if(idLama){
-        return driveApi_('https://www.googleapis.com/upload/drive/v3/files/' + idLama + '?uploadType=media&fields=id,name,webViewLink', { method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: blob })
+        return driveUnggahXhr_('https://www.googleapis.com/upload/drive/v3/files/' + idLama + '?uploadType=media&fields=id,name,webViewLink', 'PATCH', { 'Content-Type': 'application/pdf' }, blob)
           .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: true, idRhk: idRhk, idTahun: idTahun }; });
       }
       var batas = 'sg' + Date.now().toString(36);
       var meta = JSON.stringify({ name: nama, parents: [idRhk], mimeType: 'application/pdf' });
       var body = new Blob(['--' + batas + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta + '\r\n--' + batas + '\r\nContent-Type: application/pdf\r\n\r\n', blob, '\r\n--' + batas + '--'], { type: 'multipart/related; boundary=' + batas });
-      return driveApi_('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + batas }, body: body })
+      return driveUnggahXhr_('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', 'POST', { 'Content-Type': 'multipart/related; boundary=' + batas }, body)
         .then(function(f){ return { nama: nama, jalur: jalur, link: f.webViewLink, diganti: false, idRhk: idRhk, idTahun: idTahun }; });
     };
     if(!ada[asli]) return unggah(asli, null);
