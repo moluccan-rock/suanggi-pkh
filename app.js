@@ -4302,13 +4302,14 @@ function driveDialogAkunKerja_(){
 
 /* =================== PROGRES LAPORAN DI DRIVE =================== */
 var PROGRES_TARGET = { 1: 1, 2: 15, 3: 2, 4: 2, 5: 3, 6: 1, 7: 1, 8: 2, 9: 1 };   // target laporan per RHK tiap bulan
-var prog_ = { data: [], tahun: 0, buka: {}, el: null };
+var prog_ = { data: [], tahun: 0, buka: {}, el: null, fol: {} };
 function progresEsc_(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, function(m){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); }
 function progresDaftarRhk_(){
   var l = (typeof JABATAN_DATA !== 'undefined' && state && JABATAN_DATA[state.jabatan]) || [];
   var n = l.map(function(r){ return r.no; }).filter(function(x){ return PROGRES_TARGET[x]; });
   return n.length ? n : [1, 2, 3, 4, 5, 6, 7, 8, 9];
 }
+function progresLinkFolder_(id){ return 'https://drive.google.com/drive/folders/' + id + '?usp=sharing'; }
 function progresLink_(id){ return 'https://drive.google.com/file/d/' + id + '/view?usp=sharing'; }
 function progresHalaman_(q, kolom){
   var hasil = [];
@@ -4321,11 +4322,18 @@ function progresHalaman_(q, kolom){
 /* Membaca semua folder & PDF buatan aplikasi ini (izin drive.file hanya memperlihatkan file buatan aplikasi), lalu memetakan SKP > bulan > RHK. */
 function progresMuat_(){
   return Promise.all([
-    progresHalaman_("mimeType='application/vnd.google-apps.folder' and trashed=false", 'id,name,parents'),
+    progresHalaman_("mimeType='application/vnd.google-apps.folder' and trashed=false", 'id,name,parents,shared'),
     progresHalaman_("mimeType='application/pdf' and trashed=false", 'id,name,parents,createdTime,shared')
   ]).then(function(h){
     var fol = {}; h[0].forEach(function(f){ fol[f.id] = f; });
-    var out = [];
+    var out = [], fm = {};
+    h[0].forEach(function(f){
+      var mr = /^RHK (\d+)/.exec(f.name), mb = /^(\d{2}) /.exec(f.name), mt = /^SKP (\d{4})$/.exec(f.name);
+      var par = fol[(f.parents || [])[0]];
+      if(mr && par){ var b2 = /^(\d{2}) /.exec(par.name), t2 = fol[(par.parents || [])[0]], m2 = t2 && /^SKP (\d{4})$/.exec(t2.name); if(b2 && m2) fm[m2[1] + '-' + ((+b2[1]) - 1) + '-' + mr[1]] = { id: f.id, pub: !!f.shared }; }
+      else if(mb && par){ var m3 = /^SKP (\d{4})$/.exec(par.name); if(m3) fm[m3[1] + '-' + ((+mb[1]) - 1)] = { id: f.id, pub: !!f.shared }; }
+    });
+    prog_.fol = fm;
     h[1].forEach(function(p){
       var rhk = fol[(p.parents || [])[0]]; if(!rhk) return;
       var mr = /^RHK (\d+)/.exec(rhk.name); if(!mr) return;
@@ -4392,7 +4400,7 @@ function progresGambar_(){
     else {
       nos.forEach(function(r){
         var fr = hit(mm, r), n = fr.length, cc = n >= PROGRES_TARGET[r] ? 'f' : n > 0 ? 'p' : 'k', kr = kb + '-' + r;
-        h += '<div class="pr-rh' + (prog_.buka[kr] ? ' pr-buka' : '') + '" data-k="' + kr + '"><div class="pr-rt"><b>RHK ' + r + '</b><span class="pr-c ' + cc + '">' + n + ' / ' + PROGRES_TARGET[r] + '</span>' + (n < PROGRES_TARGET[r] ? '<span class="pr-kur">kurang ' + (PROGRES_TARGET[r] - n) + ' laporan</span>' : '<span class="pr-kur pr-hj">✓ terpenuhi</span>') + (n ? '<button type="button" class="pr-sa" data-pa="semuarhk" data-m="' + mm + '" data-r="' + r + '">🔗 Copy link RHK</button>' : '') + '</div><div class="pr-rb">';
+        h += '<div class="pr-rh' + (prog_.buka[kr] ? ' pr-buka' : '') + '" data-k="' + kr + '"><div class="pr-rt"><b>RHK ' + r + '</b><span class="pr-c ' + cc + '">' + n + ' / ' + PROGRES_TARGET[r] + '</span>' + (n < PROGRES_TARGET[r] ? '<span class="pr-kur">kurang ' + (PROGRES_TARGET[r] - n) + ' laporan</span>' : '<span class="pr-kur pr-hj">✓ terpenuhi</span>') + (prog_.fol[th + '-' + mm + '-' + r] ? '<button type="button" class="pr-sa" data-pa="semuarhk" data-m="' + mm + '" data-r="' + r + '">🔗 Copy link RHK</button>' + (prog_.fol[th + '-' + mm + '-' + r].pub ? '<button type="button" class="pr-sa pr-kn" data-pa="kuncirhk" data-m="' + mm + '" data-r="' + r + '">Kunci</button>' : '') : '') + '</div><div class="pr-rb">';
         fr.forEach(function(f){
           var d = f.tgl ? new Date(f.tgl) : null;
           h += '<div class="pr-fl"><div class="pr-ket"><b>' + progresEsc_(f.nama) + '</b><span>' + (d ? 'Disimpan ' + d.getDate() + ' ' + DRIVE_BULAN[d.getMonth()] + ' ' + d.getFullYear() : '') + '<span class="pr-lbl ' + (f.pub ? 'pub' : 'pri') + '">' + (f.pub ? '🔓 Siapa saja dengan link' : '🔒 Pribadi') + '</span></span></div><div class="pr-ab"><button type="button" data-pa="bukafile" data-i="' + progresEsc_(f.id) + '">Buka</button><button type="button" class="k" data-pa="salin" data-i="' + progresEsc_(f.id) + '">🔗 Salin link</button>' + (f.pub ? '<button type="button" data-pa="kunci" data-i="' + progresEsc_(f.id) + '">Kunci</button>' : '') + '</div></div>';
@@ -4400,7 +4408,7 @@ function progresGambar_(){
         if(!n) h += '<div class="pr-kosong">Belum ada laporan untuk RHK ini.</div>';
         h += '</div></div>';
       });
-      if(fm.length) h += '<div class="pr-semua"><button type="button" data-pa="semuabln" data-m="' + mm + '">🔗 Copy semua link bulan ini (' + fm.length + ')</button></div>';
+      if(prog_.fol[th + '-' + mm]) h += '<div class="pr-semua"><button type="button" data-pa="semuabln" data-m="' + mm + '">🔗 Copy link folder bulan ini</button>' + (prog_.fol[th + '-' + mm] && prog_.fol[th + '-' + mm].pub ? ' <button type="button" data-pa="kuncibln" data-m="' + mm + '">Kunci</button>' : '') + '</div>';
     }
     h += '</div></div>';
   }
@@ -4418,7 +4426,7 @@ function progresKonfirmasi_(jumlah){
     ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;"><b style="font-size:16px;">Buat link bisa dibuka siapa saja?</b>' +
       '<p style="margin:8px 0 0;" data-i></p><div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;margin:10px 0;font-size:13px;">Laporan mungkin memuat data warga. Jangan bagikan link kepada pihak yang tidak berhak. Kamu bisa menguncinya kembali kapan saja lewat tombol Kunci.</div>' +
       '<button type="button" data-p="y" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Ya, buat link terbuka</button><button type="button" data-p="n" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal</button></div>';
-    ov.querySelector('[data-i]').textContent = jumlah + ' file akan diatur menjadi "siapa saja yang memiliki link dapat melihat".';
+    ov.querySelector('[data-i]').textContent = 'Folder/file ini akan diatur menjadi "siapa saja yang memiliki link dapat melihat" (isi folder ikut terbuka).';
     ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p || e.target === ov){ ov.remove(); resolve(p === 'y'); } });
     document.body.appendChild(ov);
   });
@@ -4453,7 +4461,7 @@ function progresKunci_(f){
   }).then(function(){ f.pub = false; });
 }
 function progresSalin_(teks, jumlah){
-  var ok = function(){ kopKabar_((jumlah > 1 ? jumlah + ' link disalin' : 'Link disalin') + ' ✔ (dapat dibuka siapa saja)', false); };
+  var ok = function(){ kopKabar_('Link disalin' + ' ✔ (dapat dibuka siapa saja)', false); };
   var ulang = function(){
     var ov = document.createElement('div');
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
@@ -4476,9 +4484,10 @@ function progresKlikIsi_(e){
     if(a === 'bukafile' && f){ window.open(progresLink_(f.id), '_blank', 'noopener'); }
     if(a === 'salin' && f){ progresBagikan_([f]).then(function(ok){ if(ok){ progresSalin_(progresLink_(f.id), 1); progresGambar_(); } }); }
     if(a === 'kunci' && f){ progresKunci_(f).then(function(){ kopKabar_('Dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
-    if(a === 'semuarhk' || a === 'semuabln'){
-      var L = progresDaftar_(+b.getAttribute('data-m'), a === 'semuarhk' ? +b.getAttribute('data-r') : null);
-      progresBagikan_(L).then(function(ok){ if(ok){ progresSalin_(L.map(function(x){ return progresLink_(x.id); }).join('\n'), L.length); progresGambar_(); } });
+    if(a === 'semuarhk' || a === 'semuabln' || a === 'kuncirhk' || a === 'kuncibln'){
+      var kf = prog_.tahun + '-' + (+b.getAttribute('data-m')) + (a === 'semuarhk' || a === 'kuncirhk' ? '-' + (+b.getAttribute('data-r')) : ''), fo = prog_.fol[kf];
+      if(fo && (a === 'kuncirhk' || a === 'kuncibln')){ progresKunci_(fo).then(function(){ kopKabar_('Folder dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
+      else if(fo){ progresBagikan_([fo]).then(function(ok){ if(ok){ progresSalin_(progresLinkFolder_(fo.id), 1); progresGambar_(); } }); }
     }
     e.stopPropagation(); return;
   }
