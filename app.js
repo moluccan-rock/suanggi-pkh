@@ -4392,7 +4392,7 @@ function progresGambar_(){
     else {
       nos.forEach(function(r){
         var fr = hit(mm, r), n = fr.length, cc = n >= PROGRES_TARGET[r] ? 'f' : n > 0 ? 'p' : 'k', kr = kb + '-' + r;
-        h += '<div class="pr-rh' + (prog_.buka[kr] ? ' pr-buka' : '') + '" data-k="' + kr + '"><div class="pr-rt"><b>RHK ' + r + '</b><span class="pr-c ' + cc + '">' + n + ' / ' + PROGRES_TARGET[r] + '</span>' + (n < PROGRES_TARGET[r] ? '<span class="pr-kur">kurang ' + (PROGRES_TARGET[r] - n) + ' laporan</span>' : '<span class="pr-kur pr-hj">✓ terpenuhi</span>') + (n ? '<button type="button" class="pr-sa" data-pa="semuarhk" data-m="' + mm + '" data-r="' + r + '">🔗 Salin semua (' + n + ')</button>' : '') + '</div><div class="pr-rb">';
+        h += '<div class="pr-rh' + (prog_.buka[kr] ? ' pr-buka' : '') + '" data-k="' + kr + '"><div class="pr-rt"><b>RHK ' + r + '</b><span class="pr-c ' + cc + '">' + n + ' / ' + PROGRES_TARGET[r] + '</span>' + (n < PROGRES_TARGET[r] ? '<span class="pr-kur">kurang ' + (PROGRES_TARGET[r] - n) + ' laporan</span>' : '<span class="pr-kur pr-hj">✓ terpenuhi</span>') + (n ? '<button type="button" class="pr-sa" data-pa="semuarhk" data-m="' + mm + '" data-r="' + r + '">🔗 Copy link RHK</button>' : '') + '</div><div class="pr-rb">';
         fr.forEach(function(f){
           var d = f.tgl ? new Date(f.tgl) : null;
           h += '<div class="pr-fl"><div class="pr-ket"><b>' + progresEsc_(f.nama) + '</b><span>' + (d ? 'Disimpan ' + d.getDate() + ' ' + DRIVE_BULAN[d.getMonth()] + ' ' + d.getFullYear() : '') + '<span class="pr-lbl ' + (f.pub ? 'pub' : 'pri') + '">' + (f.pub ? '🔓 Siapa saja dengan link' : '🔒 Pribadi') + '</span></span></div><div class="pr-ab"><button type="button" data-pa="bukafile" data-i="' + progresEsc_(f.id) + '">Buka</button><button type="button" class="k" data-pa="salin" data-i="' + progresEsc_(f.id) + '">🔗 Salin link</button>' + (f.pub ? '<button type="button" data-pa="kunci" data-i="' + progresEsc_(f.id) + '">Kunci</button>' : '') + '</div></div>';
@@ -4400,7 +4400,7 @@ function progresGambar_(){
         if(!n) h += '<div class="pr-kosong">Belum ada laporan untuk RHK ini.</div>';
         h += '</div></div>';
       });
-      if(fm.length) h += '<div class="pr-semua"><button type="button" data-pa="semuabln" data-m="' + mm + '">🔗 Salin semua link bulan ini (' + fm.length + ')</button></div>';
+      if(fm.length) h += '<div class="pr-semua"><button type="button" data-pa="semuabln" data-m="' + mm + '">🔗 Copy semua link bulan ini (' + fm.length + ')</button></div>';
     }
     h += '</div></div>';
   }
@@ -4478,7 +4478,7 @@ function progresKlikIsi_(e){
     if(a === 'kunci' && f){ progresKunci_(f).then(function(){ kopKabar_('Dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
     if(a === 'semuarhk' || a === 'semuabln'){
       var L = progresDaftar_(+b.getAttribute('data-m'), a === 'semuarhk' ? +b.getAttribute('data-r') : null);
-      progresBagikan_(L).then(function(ok){ if(ok){ progresSalin_(L.map(function(x){ return x.nama + '\n' + progresLink_(x.id); }).join('\n\n'), L.length); progresGambar_(); } });
+      progresBagikan_(L).then(function(ok){ if(ok){ progresSalin_(L.map(function(x){ return progresLink_(x.id); }).join('\n'), L.length); progresGambar_(); } });
     }
     e.stopPropagation(); return;
   }
