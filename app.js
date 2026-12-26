@@ -559,6 +559,7 @@ function masukKeAplikasi(tahanGerbang){
   muatKopTersimpan_(); terapkanTombolAdmin_();
   setTimeout(cekWilayah_, 1500);
   setTimeout(tampilkanBannerTelegram, 6000); // ajakan Telegram, tidak menghalangi apa pun
+  setTimeout(fiturBaruDrive_, 4500); // kabar fitur Google Drive (sekali per pengguna)
   terapkanModeTrial_();
   terapkanTombolBayar_();
   // tahanGerbang=true (login manual): gerbang login ditutup nanti, setelah daftar jabatan selesai dimuat.
@@ -4301,6 +4302,38 @@ function driveDialogAkunKerja_(){
   if(!driveDalamAplikasi_()) driveMuatGis_().catch(function(){});
 }
 
+
+
+/* =================== KABAR FITUR BARU: GOOGLE DRIVE (sekali per pengguna) =================== */
+function fiturBaruDrive_(coba){
+  try{
+    if(!currentUser || !driveTersedia_()) return;
+    var kunci = 'suanggi_kabar_drive_v1_' + String(currentUser.nip);
+    if(SafeStorage.get(kunci)) return;
+    var wil = document.getElementById('wilayahOverlay');
+    if((wil && wil.style.display === 'flex') || document.getElementById('gbOverlay') || document.querySelector('.pr-pop.pr-on')){
+      if((coba || 0) < 6) setTimeout(function(){ fiturBaruDrive_((coba || 0) + 1); }, 5000);
+      return;
+    }
+    var ov = document.createElement('div');
+    ov.className = 'fb-pop';
+    ov.innerHTML = '<div class="fb-kartu"><div class="fb-bdg">BARU</div><h2>☁️ Simpan laporan langsung ke Google Drive</h2>' +
+      '<p class="fb-sub">Laporan PDF-mu bisa otomatis tersusun rapi di Drive, dan progresnya bisa dipantau.</p>' +
+      '<ol class="fb-l"><li><b>Hubungkan sekali.</b> Klik <b>📁 Folder Drive</b> di bagian atas, pilih akun Google kerjamu, lalu <b>Izinkan</b>.</li>' +
+      '<li><b>Simpan.</b> Di Pratinjau klik <b>☁️ Simpan ke Google Drive</b>. Folder <i>SKP › Bulan › RHK</i> dibuat otomatis.</li>' +
+      '<li><b>Pantau &amp; bagikan.</b> Klik <b>📊 Progres Laporan</b> untuk melihat target tiap bulan dan <b>Copy link RHK</b> untuk dikirim.</li></ol>' +
+      '<div class="fb-cat">Buka lewat Chrome, Edge, atau Safari (bukan dari dalam WhatsApp/Telegram). Tombol <b>⬇️ Unduh PDF</b> tetap ada seperti biasa. Email kerja bisa diganti lewat Telegram: <b>/email</b>.</div>' +
+      '<button type="button" class="fb-ok" data-fb="ya">Hubungkan sekarang</button><button type="button" class="fb-nanti" data-fb="nanti">Nanti saja</button></div>';
+    ov.addEventListener('click', function(e){
+      var f = e.target && e.target.getAttribute && e.target.getAttribute('data-fb');
+      if(!f && e.target !== ov) return;
+      try{ SafeStorage.set(kunci, '1'); }catch(er){}
+      ov.remove();
+      if(f === 'ya'){ var bt = document.getElementById('btnDriveFolder'); if(bt) bt.click(); }
+    });
+    document.body.appendChild(ov);
+  }catch(e){}
+}
 
 /* =================== PROGRES LAPORAN DI DRIVE =================== */
 var PROGRES_TARGET = { 1: 1, 2: 15, 3: 2, 4: 2, 5: 3, 6: 1, 7: 1, 8: 2, 9: 1 };   // target laporan per RHK tiap bulan
