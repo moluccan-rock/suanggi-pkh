@@ -4059,10 +4059,12 @@ var DRIVE_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agu
 var driveTokenVal_ = null, driveTokenExp_ = 0, driveTokenClient_ = null, driveGisMuat_ = null;
 
 /* Masa uji coba: isi NIP yang boleh melihat opsi Drive. Kosongkan ([]) bila sudah dipublikasikan untuk semua pengguna. */
-var DRIVE_HANYA_NIP = ['198210102025211081'];
+var DRIVE_HANYA_NIP = ['198210102025211081'];   // sebelum tanggal mulai: hanya NIP ini
+var DRIVE_MULAI_SEMUA = Date.parse('2027-01-01T00:00:00+07:00');   // 1 Jan 2027 00:00 WIB
 function driveTersedia_(){
   if(!GOOGLE_CLIENT_ID) return false;
   if(!DRIVE_HANYA_NIP.length) return true;
+  if(Date.now() >= DRIVE_MULAI_SEMUA) return true;   // mulai 1 Januari 2027 untuk semua pengguna
   return !!(currentUser && DRIVE_HANYA_NIP.indexOf(String(currentUser.nip)) >= 0);
 }
 function driveDalamAplikasi_(){ return /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Telegram|; wv\)|\bwv\b/i.test(navigator.userAgent || ''); }
