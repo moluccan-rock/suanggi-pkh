@@ -559,6 +559,7 @@ function masukKeAplikasi(tahanGerbang){
   muatKopTersimpan_(); terapkanTombolAdmin_();
   setTimeout(cekWilayah_, 1500);
   setTimeout(tampilkanBannerTelegram, 6000); // ajakan Telegram, tidak menghalangi apa pun
+  setTimeout(tipLaptop_, 9000);   // saran: paling maksimal di laptop (sekali, hanya di layar kecil)
   setTimeout(fiturBaruDrive_, 4500); // kabar fitur Google Drive (sekali per pengguna)
   terapkanModeTrial_();
   terapkanTombolBayar_();
@@ -4332,6 +4333,24 @@ function fiturBaruDrive_(coba){
       if(f === 'ya'){ var bt = document.getElementById('btnDriveFolder'); if(bt) bt.click(); }
     });
     document.body.appendChild(ov);
+  }catch(e){}
+}
+
+
+/* =================== TIPS: PALING MAKSIMAL DI LAPTOP (sekali, hanya layar kecil) =================== */
+function tipLaptop_(coba){
+  try{
+    if(!currentUser) return;
+    var kecil = (window.innerWidth || 1000) < 820 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    if(!kecil || SafeStorage.get('suanggi_tip_laptop_v1')) return;
+    if(document.querySelector('.fb-pop') || document.querySelector('.pr-pop.pr-on') || document.getElementById('gbOverlay') || (document.getElementById('wilayahOverlay') && document.getElementById('wilayahOverlay').style.display === 'flex')){
+      if((coba || 0) < 8) setTimeout(function(){ tipLaptop_((coba || 0) + 1); }, 5000);
+      return;
+    }
+    var el = document.createElement('div'); el.className = 'tl-tip';
+    el.innerHTML = '<div class="tl-i">💻</div><div class="tl-t"><b>Tips:</b> tampilan paling maksimal dan nyaman dibuka lewat <b>laptop/PC</b> (pratinjau PDF lebih lega, isi laporan lebih cepat). Lewat HP tetap bisa dipakai kok 👍</div><button type="button">Mengerti</button>';
+    el.querySelector('button').addEventListener('click', function(){ try{ SafeStorage.set('suanggi_tip_laptop_v1', '1'); }catch(e){} el.remove(); });
+    document.body.appendChild(el);
   }catch(e){}
 }
 
