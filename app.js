@@ -202,7 +202,7 @@ bulan:["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","Septe
 umum:"", maksud:"", ruang:"", pendahuluanTouched:false,
 dasar:["Undang-Undang Nomor 13 Tahun 2011 tentang Penanganan Fakir Miskin.","Peraturan Menteri Sosial Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.","Peraturan Menteri Sosial Nomor 8 Tahun 2022 tentang Tata Naskah Dinas di Lingkungan Kementerian Sosial."],
 bUraian:"", hasil:"", kesimpulan:"", saran:"", penutup:"", kegiatanTouched:false,
-ttd:null, dok:[], lamp:[],
+ttd:null, ttdMode:'gambar', qr:{width:80,height:80,offsetX:0,offsetY:0}, dok:[], lamp:[],
 p2k2:{noUrut:'',noKode:'',desa:'',kec:'',jenisKab:'Kota',kab:'',prov:'',tglKegiatan:'',jamMulai:'',jamSelesai:'',tempat:'',pemateriSaya:true,pemateriLain:[],materi:'',modul:'',hadir:'',sakit:'',alpa:'',rangkuman:''}
 };
 // Salinan bersih nilai awal 'state' — dipakai untuk reset total saat logout
@@ -1386,10 +1386,17 @@ state.ttd = null; ttdOrig = null; f_ttd.value=''; renderTtd(); renderPreview();
   });
 })();
 function renderTtd(){
+ttdSinkronUi_();
 const box = document.getElementById('ttdPreviewBox');
 const sizeBox = document.getElementById('ttdSizeBox');
 const bgBox = document.getElementById('ttdBgBox');
-if(state.ttd){
+if(state.ttdMode === 'qr'){
+box.style.display='none';
+if(bgBox) bgBox.style.display='none';
+sizeBox.style.display='block';
+f_ttdSize.value = state.qr.width;
+document.getElementById('ttdSizeLabel').textContent = state.qr.width + ' px';
+} else if(state.ttdMode === 'gambar' && state.ttd){
 box.style.display='flex';
 document.getElementById('ttdPreviewImg').src = state.ttd.url;
 const info = state.ttd.mode === 'gambar' ? ' · digambar langsung'
@@ -1418,11 +1425,11 @@ if(bgBox) bgBox.style.display='none';
 }
 }
 f_ttdSize.addEventListener('input', ()=>{
-if(!state.ttd) return;
-const ratio = state.ttd.height / state.ttd.width;
+if(!ttdAktif_()) return;
+const ratio = ttdAktif_().height / ttdAktif_().width;
 const newW = parseInt(f_ttdSize.value, 10);
-state.ttd.width = newW;
-state.ttd.height = Math.round(newW * ratio);
+ttdAktif_().width = newW;
+ttdAktif_().height = Math.round(newW * ratio);
 document.getElementById('ttdSizeLabel').textContent = newW + ' px';
 renderPreview();
 });
@@ -1431,19 +1438,19 @@ function attachTtdResizeHandle(container){
 if(!container) return;
 const handle = container.querySelector('.ttd-resize-handle');
 const box = container.querySelector('.ttd-resizable');
-if(!handle || !box || !state.ttd) return;
-const ratio = state.ttd.height / state.ttd.width;
+if(!handle || !box || !ttdAktif_()) return;
+const ratio = ttdAktif_().height / ttdAktif_().width;
 handle.addEventListener('mousedown', (e)=>{
 e.preventDefault();
 const startX = e.clientX;
-const startW = state.ttd.width;
+const startW = ttdAktif_().width;
 const zm = getPreviewZoom();
 function onMove(ev){
 let newW = Math.max(40, Math.min(260, Math.round(startW + (ev.clientX - startX) / zm)));
-state.ttd.width = newW;
-state.ttd.height = Math.round(newW * ratio);
+ttdAktif_().width = newW;
+ttdAktif_().height = Math.round(newW * ratio);
 box.style.width = newW + 'px';
-box.style.height = state.ttd.height + 'px';
+box.style.height = ttdAktif_().height + 'px';
 f_ttdSize.value = newW;
 document.getElementById('ttdSizeLabel').textContent = newW + ' px';
 }
@@ -1459,16 +1466,16 @@ handle.addEventListener('touchstart', (e)=>{
 e.preventDefault(); // PERBAIKAN: cegah gestur scroll/zoom bawaan browser ikut aktif saat mulai menyeret
 const t = e.touches[0]; if(!t) return;
 const startX = t.clientX;
-const startW = state.ttd.width;
+const startW = ttdAktif_().width;
 const zm = getPreviewZoom();
 function onMove(ev){
 ev.preventDefault(); // PERBAIKAN: tanpa ini, layar HP ikut ter-scroll saat jari menggeser titik resize
 const tt = ev.touches[0]; if(!tt) return;
 let newW = Math.max(40, Math.min(260, Math.round(startW + (tt.clientX - startX) / zm)));
-state.ttd.width = newW;
-state.ttd.height = Math.round(newW * ratio);
+ttdAktif_().width = newW;
+ttdAktif_().height = Math.round(newW * ratio);
 box.style.width = newW + 'px';
-box.style.height = state.ttd.height + 'px';
+box.style.height = ttdAktif_().height + 'px';
 f_ttdSize.value = newW;
 document.getElementById('ttdSizeLabel').textContent = newW + ' px';
 }
@@ -1485,19 +1492,19 @@ document.addEventListener('touchend', onEnd);
 function attachTtdDragHandle(container){
 if(!container) return;
 const box = container.querySelector('.ttd-resizable');
-if(!box || !state.ttd) return;
+if(!box || !ttdAktif_()) return;
 function applyTransform(){
-box.style.transform = `translate(calc(-50% + ${state.ttd.offsetX||0}px), ${state.ttd.offsetY||0}px)`;
+box.style.transform = `translate(calc(-50% + ${ttdAktif_().offsetX||0}px), ${ttdAktif_().offsetY||0}px)`;
 }
 box.addEventListener('mousedown', (e)=>{
 if(e.target.classList.contains('ttd-resize-handle')) return;
 e.preventDefault();
 const startX = e.clientX, startY = e.clientY;
-const startOX = state.ttd.offsetX||0, startOY = state.ttd.offsetY||0;
+const startOX = ttdAktif_().offsetX||0, startOY = ttdAktif_().offsetY||0;
 const zm = getPreviewZoom(); // pratinjau diperkecil (CSS zoom): bagi dengan zoom agar gambar mengikuti kursor 1:1
 function onMove(ev){
-state.ttd.offsetX = startOX + (ev.clientX - startX) / zm;
-state.ttd.offsetY = startOY + (ev.clientY - startY) / zm;
+ttdAktif_().offsetX = startOX + (ev.clientX - startX) / zm;
+ttdAktif_().offsetY = startOY + (ev.clientY - startY) / zm;
 applyTransform();
 }
 function onUp(){
@@ -1513,13 +1520,13 @@ if(e.target.classList.contains('ttd-resize-handle')) return;
 e.preventDefault(); // PERBAIKAN: cegah gestur scroll/zoom bawaan browser ikut aktif saat mulai menyeret
 const t = e.touches[0]; if(!t) return;
 const startX = t.clientX, startY = t.clientY;
-const startOX = state.ttd.offsetX||0, startOY = state.ttd.offsetY||0;
+const startOX = ttdAktif_().offsetX||0, startOY = ttdAktif_().offsetY||0;
 const zm = getPreviewZoom();
 function onMove(ev){
 ev.preventDefault(); // PERBAIKAN: tanpa ini, layar HP ikut ter-scroll saat jari menggeser tanda tangan
 const tt = ev.touches[0]; if(!tt) return;
-state.ttd.offsetX = startOX + (tt.clientX - startX) / zm;
-state.ttd.offsetY = startOY + (tt.clientY - startY) / zm;
+ttdAktif_().offsetX = startOX + (tt.clientX - startX) / zm;
+ttdAktif_().offsetY = startOY + (tt.clientY - startY) / zm;
 applyTransform();
 }
 function onEnd(){
@@ -1531,6 +1538,78 @@ document.addEventListener('touchmove', onMove, {passive:false}); // PERBAIKAN: p
 document.addEventListener('touchend', onEnd);
 }, {passive:false});
 }
+
+/* =================== TTD: 3 PILIHAN (tanpa / gambar / QR verifikasi) =================== */
+var VERIF_URL = 'https://moluccan-rock.github.io/suanggi-pkh/verifikasi.html';
+var qrCache_ = { teks: '', url: '' };
+/* Objek tanda tangan yang sedang aktif (untuk pratinjau, geser, ubah ukuran). null = tanpa TTD. */
+function ttdAktif_(){
+  if(state.ttdMode === 'tanpa') return null;
+  if(state.ttdMode === 'qr'){
+    const teks = qrIsiTeks_();
+    if(qrCache_.teks !== teks || !qrCache_.url){ qrCache_ = { teks: teks, url: qrBuatGambar_(teks) }; }
+    if(!qrCache_.url) return null;
+    state.qr.url = qrCache_.url;
+    return state.qr;
+  }
+  return state.ttd;
+}
+function qrBuatGambar_(teks){
+  try{
+    if(!window.qrcode) return '';
+    const q = window.qrcode(0, 'M'); q.addData(teks); q.make();
+    const n = q.getModuleCount(), sel = 8, m = 2, px = (n + 2 * m) * sel;
+    const c = document.createElement('canvas'); c.width = px; c.height = px;
+    const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, px, px); g.fillStyle = '#000000';
+    for(let r = 0; r < n; r++) for(let k = 0; k < n; k++) if(q.isDark(r, k)) g.fillRect((k + m) * sel, (r + m) * sel, sel, sel);
+    return c.toDataURL('image/png');
+  }catch(e){ return ''; }
+}
+function qrMuatPustaka_(){
+  if(window.qrcode) return Promise.resolve(true);
+  return __loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', 7000)
+    .catch(function(){ return __loadScriptOnce('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js', 7000); })
+    .then(function(){ return !!window.qrcode; }, function(){ return false; });
+}
+function ttdSinkronUi_(){
+  try{
+    document.querySelectorAll('input[name=ttdMode]').forEach(function(r){ r.checked = (r.value === state.ttdMode); });
+    const gb = document.getElementById('ttdGambarBox'); if(gb) gb.style.display = (state.ttdMode === 'gambar') ? '' : 'none';
+    const qb = document.getElementById('ttdQrBox'); if(qb) qb.style.display = (state.ttdMode === 'qr') ? 'block' : 'none';
+  }catch(e){}
+}
+function ttdUbahMode_(mode){
+  state.ttdMode = mode;
+  qrCache_ = { teks: '', url: '' };
+  if(mode === 'qr'){
+    qrMuatPustaka_().then(function(ok){
+      if(!ok) kopKabar_('Komponen QR belum bisa dimuat (periksa koneksi internet). Pilih "QR Verifikasi" lagi setelah tersambung.', true);
+      renderTtd(); renderPreview();
+    });
+  }
+  renderTtd(); renderPreview();
+}
+document.querySelectorAll('input[name=ttdMode]').forEach(function(r){ r.addEventListener('change', function(){ if(r.checked) ttdUbahMode_(r.value); }); });
+
+/* QR identitas dokumen: murni di perangkat (tanpa server, tanpa catatan), isinya teks ringkas identitas pembuat & periode laporan. */
+function qrIsiTeks_(){
+  const u = currentUser || {};
+  const item = getSelectedRhk();
+  const jab = (JABATAN_META[state.jabatan] || {}).label || state.jabatan || '';
+  const wil = [u.kabkota, u.provinsi].filter(Boolean).join(', ');
+  const n = new Date(), tgl = ('0' + n.getDate()).slice(-2) + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + n.getFullYear();
+  return ['e-SUANGGI PKH', String(u.nama || '').toUpperCase(), 'NIP ' + (u.nip || ''), jab, wil,
+          (state.bulan || '') + ' ' + (state.tahun || '') + (item ? ' - RHK ' + item.no : ''), 'Dibuat ' + tgl].filter(Boolean).join('\n');
+}
+/* Dipanggil sebelum PDF dibuat bila mode QR: cukup memastikan pustaka QR sudah dimuat (tanpa server). */
+async function qrSiapkanUntukPdf_(){
+  if(state.ttdMode !== 'qr') return;
+  if(!(await qrMuatPustaka_())){ const e = new Error('Komponen QR belum bisa dimuat. Periksa koneksi internet lalu coba lagi, atau pilih "Tanpa tanda tangan".'); e.qrGagal = true; throw e; }
+  qrCache_ = { teks: '', url: '' };   // isi QR dihitung ulang dengan data terbaru
+}
+function qrCatatTujuan_(){}        // (tidak dipakai: QR identitas tidak memakai server)
+function qrCatatFolderPublik_(){}  // (tidak dipakai)
+
 const DOK_MAX_DIM = 1800;
 /* ---- Pipeline foto yang aman untuk Safari (Mac/iPhone/iPad), Chrome, Edge, Firefox, Android ---- */
 function fotoKodeError(kode, pesan, asli){
@@ -3072,9 +3151,10 @@ const item = getSelectedRhk();
 const judul = item ? item.indikator : 'Indikator Kinerja Individu';
 const aksiText = getSelectedAksiText();
 const namaJabatan = (JABATAN_META[state.jabatan]||{}).label || state.jabatan;
-const ttdBlock = state.ttd
-? `<div class="ttd-resizable" style="width:${state.ttd.width}px;height:${state.ttd.height}px;transform:translate(calc(-50% + ${state.ttd.offsetX||0}px), ${state.ttd.offsetY||0}px);" title="${interactive ? 'Seret untuk memindah posisi' : ''}">
-<img src="${state.ttd.url}" alt="Tanda tangan">
+const ttdA = ttdAktif_();
+const ttdBlock = ttdA
+? `<div class="ttd-resizable" style="width:${ttdA.width}px;height:${ttdA.height}px;transform:translate(calc(-50% + ${ttdA.offsetX||0}px), ${ttdA.offsetY||0}px);" title="${interactive ? 'Seret untuk memindah posisi' : ''}">
+<img src="${ttdA.url}" alt="${state.ttdMode === 'qr' ? 'QR identitas dokumen' : 'Tanda tangan'}">
 ${interactive ? '<div class="ttd-hint">Seret untuk pindah</div><div class="ttd-resize-handle" title="Seret untuk mengubah ukuran"></div>' : ''}
 </div>`
 : '';
@@ -3107,7 +3187,7 @@ const signHtml = `
 <div class="sign-block"><div class="sign-box">
 <div class="loc-date">${esc(state.lokasi)}, ${state.tanggal ? new Date(state.tanggal).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'}) : '..........................'}</div>
 <div class="jabatan">${esc(namaJabatan)},</div>
-<div class="ttd-zone">${ttdBlock}</div>
+<div class="ttd-zone"${state.ttdMode === 'qr' && ttdA ? ' style="height:' + (Math.max(46, Math.round(ttdA.height) + 6)) + 'px"' : ''}>${ttdBlock}</div>
 <div class="nama">${esc(state.nama) || '(...........................)'}</div>
 <div>NIP. ${esc(state.nip) || '.................................'}</div>
 </div></div>
@@ -3247,6 +3327,7 @@ const previewModalOverlay = document.getElementById('previewModalOverlay');
 const previewModalBody = document.getElementById('previewModalBody');
 function openPreviewModal(){
 window.__pdfBlobModal = null;   // PDF sementara dari pratinjau sebelumnya dibuang
+qrCache_ = { teks: '', url: '' };
 sinkronBulanTahun();
 try{ driveSiapkanOpsi_(); }catch(eO){}
 renderPreview(); // pastikan pratinjau memakai data terbaru
@@ -3391,6 +3472,7 @@ async function buatPdfBlob_(mode, btn){
   exportBox.style.position = 'fixed'; exportBox.style.left = '-99999px'; exportBox.style.top = '0';
   exportBox.style.width = '210mm'; exportBox.style.background = '#ffffff';
   exportBox.style.display = 'flex'; exportBox.style.flexDirection = 'column'; exportBox.style.alignItems = 'center';
+  try{ await qrSiapkanUntukPdf_(); }catch(eQ){ throw eQ; }
   exportBox.innerHTML = paperPagesToHtml(buildPaperPages());
   document.body.appendChild(exportBox);
   try{
@@ -3507,6 +3589,7 @@ async function doPrintAsync(mode){
       const hasil = await driveSimpan_(blob, driveRencana);
       if(hasil){
         driveIngatFolder_(hasil.idTahun);
+        qrCatatTujuan_(hasil);
         gerbangSukses_(hasil.diganti ? 'Diperbarui di Google Drive' : 'Tersimpan di Google Drive', hasil.jalur, hasil.idRhk);
       } else { gerbangTutup_(); kopKabar_('Penyimpanan ke Drive dilewati.', false); }
     }catch(eD){
@@ -3515,6 +3598,11 @@ async function doPrintAsync(mode){
       gerbangGagal_(m.slice(0, 140), function(){ doPrintAsync('drive'); });
     }
   }catch(err){
+    if(err && err.qrGagal){
+      gerbangGagal_(String(err.message).slice(0, 160), function(){ doPrintAsync(mode); });
+      if(err.wilayah){ try{ wilayahSudahDitanya = false; currentUser.wilayahLengkap = false; setTimeout(function(){ gerbangTutup_(); cekWilayah_(); }, 1800); }catch(eW){} }
+      return;
+    }
     console.error('Gagal menyimpan PDF:', err);
     gerbangGagal_('Terjadi kendala saat membuat PDF. Coba lagi; bila berlanjut, kurangi jumlah atau ukuran foto dokumentasi.', function(){ doPrintAsync(mode); });
   }finally{
@@ -4540,8 +4628,8 @@ function progresKlikIsi_(e){
     if(a === 'kunci' && f){ progresKunci_(f).then(function(){ kopKabar_('Dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
     if(a === 'semuarhk' || a === 'semuabln' || a === 'kuncirhk' || a === 'kuncibln'){
       var kf = prog_.tahun + '-' + (+b.getAttribute('data-m')) + (a === 'semuarhk' || a === 'kuncirhk' ? '-' + (+b.getAttribute('data-r')) : ''), fo = prog_.fol[kf];
-      if(fo && (a === 'kuncirhk' || a === 'kuncibln')){ progresKunci_(fo).then(function(){ kopKabar_('Folder dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
-      else if(fo){ progresBagikan_([fo]).then(function(ok){ if(ok){ progresSalin_(progresLinkFolder_(fo.id), 1); progresGambar_(); } }); }
+      if(fo && (a === 'kuncirhk' || a === 'kuncibln')){ progresKunci_(fo).then(function(){ qrCatatFolderPublik_(fo.id, false); kopKabar_('Folder dikunci kembali: hanya kamu yang bisa membuka', false); progresGambar_(); }, function(er){ kopKabar_('Gagal mengunci: ' + String((er && er.message) || '').slice(0, 80), true); }); }
+      else if(fo){ progresBagikan_([fo]).then(function(ok){ if(ok){ qrCatatFolderPublik_(fo.id, true); progresSalin_(progresLinkFolder_(fo.id), 1); progresGambar_(); } }); }
     }
     e.stopPropagation(); return;
   }

@@ -501,7 +501,14 @@
         <div class="field"><label>Tanggal Laporan</label><input type="date" id="f_tanggal"></div>
       </div>
       <div class="field">
-        <label>Tanda Tangan (opsional)<span class="hint">gambar JPG/PNG diletakkan di zona 4 spasi antara jabatan &amp; nama pada lembar TTD</span></label>
+        <label>Tanda Tangan (opsional)<span class="hint">diletakkan di zona antara jabatan &amp; nama pada lembar TTD</span></label>
+        <div id="ttdModeBox" class="ttd-mode">
+          <label class="ttd-opt"><input type="radio" name="ttdMode" value="tanpa"><span><b>Tanpa tanda tangan</b><small>Ruang dibiarkan kosong (untuk tanda tangan basah).</small></span></label>
+          <label class="ttd-opt"><input type="radio" name="ttdMode" value="gambar" checked><span><b>Tanda tangan gambar / foto</b><small>Unggah foto/scan atau gambar langsung di layar.</small></span></label>
+          <label class="ttd-opt"><input type="radio" name="ttdMode" value="qr"><span><b>QR Identitas Dokumen</b><small>Hiasan profesional di posisi tanda tangan. Berisi nama, NIP, jabatan, wilayah &amp; periode laporan. Dibuat di perangkatmu, tanpa server, tidak memperlambat aplikasi.</small></span></label>
+        </div>
+        <div id="ttdQrBox" style="display:none;margin-top:6px;"><p style="font-size:11px;color:var(--ink-400);margin:0;">QR ini bersifat hiasan/identitas, bukan tanda tangan elektronik dan tidak diverifikasi oleh server. Ukuran &amp; posisinya bisa digeser pada lembar pratinjau.</p></div>
+        <div id="ttdGambarBox" style="margin-top:8px;">
         <div class="upload-drop" id="dropTtd">
           <p>Klik atau seret foto/scan tanda tangan (JPG/PNG) ke sini &mdash; latar putih dihapus otomatis</p>
           <input type="file" id="f_ttd" accept="image/*" style="display:none;">
@@ -518,6 +525,7 @@
           </label>
           <input type="range" id="f_ttdBg" min="0" max="100" step="1" value="35" style="width:100%;accent-color:var(--steel-500);">
           <p style="font-size:11px;color:var(--ink-400);margin:4px 0 0;">Geser ke kanan jika masih ada bayangan/noda di sekitar tanda tangan. Geser ke kiri jika goresan tipis ikut hilang. Kotak-kotak pada pratinjau menandakan bagian yang transparan.</p>
+        </div>
         </div>
         <div id="ttdSizeBox" style="display:none;margin-top:10px;">
           <label style="display:flex;align-items:center;justify-content:space-between;">
