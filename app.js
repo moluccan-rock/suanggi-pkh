@@ -1610,7 +1610,7 @@ function qrIsiTeks_(){
   const bln = Math.max(0, DRIVE_BULAN.indexOf(state.bulan));
   const data = [1, String(u.nama || '').toUpperCase(), String(u.nip || ''), jab, '',
                 String(u.kabkota || ''), String(u.provinsi || ''), parseInt(state.tahun, 10) || n.getFullYear(), bln, item ? item.no : 0, tgl, state.qr.folderId || '',
-                qrPotong_(item ? item.rhk : '', 60), qrPotong_(getSelectedAksiText(), 80)];
+                qrPotong_(item ? item.rhk : '', 60), '', namaFilePdf().replace(/\.pdf$/i, '')];
   let b64 = '';
   try{ b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }catch(e){ b64 = ''; }
   return INFO_URL + '#' + b64;
@@ -3316,17 +3316,19 @@ window.addEventListener('resize', fitPreviewZoom);
 /* =================== SIMPAN / EXPORT KE PDF =================== */
 function namaFilePdf(){
 sinkronBulanTahun();
-// Format nama file: "RHK <no>_<Nama User>_<Bulan laporan>_<Tahun>.pdf"
+// Format: "RHK <no>_<Rencana aksi>_<Nama User>_<Bulan>_<Tahun>.pdf"  (dipakai untuk unduh, Drive & kartu QR)
 const item = getSelectedRhk();
-const rhkLabel = item ? ('RHK ' + item.no) : 'RHK';
-const bersih = (t)=> String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_\-]+/g,'_').replace(/_+/g,'_').replace(/^_+|_+$/g,'');
-const nama = bersih(state.nama || (currentUser && currentUser.nama) || '') || 'Pegawai';
-const ekor = bersih(state.bulan) + '_' + bersih(state.tahun);
-let depan = bersih(rhkLabel) + '_' + nama;
-// Yang dipotong HANYA nama (bila sangat panjang), supaya RHK, bulan & tahun selalu utuh.
-const maks = 150 - ekor.length - 1;
-if(depan.length > maks) depan = depan.slice(0, maks).replace(/_+$/g,'');
-return depan + '_' + ekor + '.pdf';
+const bersih = (t)=> String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 \-]+/g,' ').replace(/\s+/g,' ').trim();
+const rhkLabel = 'RHK' + (item ? ' ' + item.no : '');
+let aksi = bersih(getSelectedAksiText());
+if(aksi.length > 60){ aksi = aksi.slice(0, 60); const sp = aksi.lastIndexOf(' '); if(sp > 36) aksi = aksi.slice(0, sp); aksi = aksi.replace(/[\s\-]+$/g,''); }
+let nama = bersih(state.nama || (currentUser && currentUser.nama) || '') || 'Pegawai';
+const ekor = bersih(state.bulan).replace(/ /g,'') + '_' + bersih(state.tahun).replace(/ /g,'');
+// Bila terlalu panjang, yang dipotong hanya nama; RHK, rencana aksi, bulan & tahun tetap utuh.
+const depan = rhkLabel + (aksi ? '_' + aksi : '');
+const maks = 150 - ekor.length - depan.length - 2;
+if(nama.length > maks) nama = nama.slice(0, Math.max(10, maks)).replace(/[\s\-]+$/g,'');
+return depan + '_' + nama + '_' + ekor + '.pdf';
 }
 function setPrintBtnsState(loading){
 ['btnPrint','btnPrint2'].forEach(id=>{
@@ -4249,7 +4251,7 @@ function driveRencanaNama_(){
   var tahun = String(state.tahun || new Date().getFullYear()).replace(/\D/g, '').slice(0, 4) || String(new Date().getFullYear());
   var rhkNo = item ? item.no : '', rhkNama = item ? drivePendek_(item.rhk, 40) : '';
   var folderRhk = 'RHK ' + rhkNo + (rhkNama ? ' - ' + rhkNama : '');
-  var dasar = tahun + '-' + nn + ' ' + folderRhk + (aksi ? ' - ' + drivePendek_(aksi, 50) : '');
+  var dasar = namaFilePdf().replace(/\.pdf$/i, '');   // nama file Drive = nama file unduhan
   return { folderTahun: 'SKP ' + tahun, folderBulan: nn + ' ' + (DRIVE_BULAN[bln] || ''), folderRhk: folderRhk, dasar: dasar.slice(0, 180) };
 }
 function driveFolder_(nama, induk){

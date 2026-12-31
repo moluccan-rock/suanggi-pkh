@@ -45,14 +45,14 @@ a.wa{background:var(--wa)} a.tg{background:var(--tg)} a.dr{background:var(--pri)
     d=JSON.parse(decodeURIComponent(escape(atob(h))));
     if(!Array.isArray(d)||d[0]!==1) return gagal();
   }catch(e){ return gagal(); }
-  var nama=d[1],nip=d[2],jab=d[3],hp=String(d[4]||'').replace(/[^0-9+]/g,''),kab=d[5],prov=d[6],thn=d[7],bln=parseInt(d[8],10)||0,rhk=d[9],tgl=d[10],fid=String(d[11]||'').replace(/[^A-Za-z0-9_-]/g,''),rhkNm=d[12]||'',aksi=d[13]||'';
+  var nama=d[1],nip=d[2],jab=d[3],hp=String(d[4]||'').replace(/[^0-9+]/g,''),kab=d[5],prov=d[6],thn=d[7],bln=parseInt(d[8],10)||0,rhk=d[9],tgl=d[10],fid=String(d[11]||'').replace(/[^A-Za-z0-9_-]/g,''),rhkNm=d[12]||'',aksi=d[13]||'',fnm=d[14]||'';
   var wil=[kab,prov].filter(Boolean).join(', ');
   var nn=('0'+(bln+1)).slice(-2), namaBln=BLN[bln]||'';
   var intl=''; if(hp){ intl=hp.charAt(0)==='+'?hp.slice(1):(hp.charAt(0)==='0'?'62'+hp.slice(1):(hp.slice(0,2)==='62'?hp:'62'+hp)); }
   var x='<div class="hd"><small>Identitas Dokumen · e-SUANGGI</small><h1>'+esc(nama)+'</h1><div class="nip">NIP '+esc(nip)+'</div></div><div class="bd">';
   x+='<div class="row"><div class="lb">Jabatan</div><div class="vl">'+esc(jab)+'</div></div>';
   if(wil) x+='<div class="row"><div class="lb">Wilayah</div><div class="vl">'+esc(wil)+'</div></div>';
-  if(rhkNm||aksi) x+='<div class="row"><div class="lb">Dokumen</div>'+(rhkNm?'<div class="vl">RHK '+esc(rhk)+': '+esc(rhkNm)+'</div>':'')+(aksi?'<div class="note" style="font-size:13px;color:var(--ink);margin-top:4px"><span class="lb">Rencana aksi</span><br>'+esc(aksi)+'</div>':'')+'</div>';
+  if(fnm||rhkNm) x+='<div class="row"><div class="lb">Nama dokumen</div>'+(fnm?'<div class="vl">'+esc(fnm)+'.pdf</div>':'')+(rhkNm?'<div class="note" style="font-size:13px;color:var(--ink);margin-top:4px"><span class="lb">RHK '+esc(rhk)+'</span><br>'+esc(rhkNm)+'</div>':'')+'</div>';
   x+='<div class="row"><div class="lb">Laporan</div><div class="vl">'+esc(namaBln)+' '+esc(thn)+(rhk?' · RHK '+esc(rhk):'')+'</div>'+(tgl?'<div class="note">Dibuat '+esc(tgl)+'</div>':'')+'</div>';
   x+='<div class="row"><div class="lb">Lokasi dokumen di Google Drive</div>';
   if(fid){
