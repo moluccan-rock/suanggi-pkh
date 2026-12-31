@@ -776,6 +776,7 @@ function handleLogout(otomatis){
   //    pengguna sebelumnya "nempel" ke sesi berikutnya di perangkat sama).
   Object.keys(state).forEach(function(k){ delete state[k]; });
   Object.assign(state, JSON.parse(JSON.stringify(STATE_AWAL)));
+  rhkEditSnap_ = null;
   currentStep = 2;
 
   // 2) Bersihkan area-area dinamis yang sudah terlanjur dirender ke DOM
@@ -1037,7 +1038,14 @@ var siap = (state.rhkNo !== null && state.aksiIdx !== null);
 document.getElementById('btnToStep3').disabled = !siap;
 document.getElementById('btnToStep3Top').disabled = !siap; // versi sticky di topbar ikut disable/enable bersamaan
 }
+var rhkEditSnap_ = null;   // RHK yang terakhir dipakai di Edit Laporan (untuk deteksi ganti RHK)
 function lanjutKeEditLaporan(){
+if(rhkEditSnap_ !== null && rhkEditSnap_ !== state.rhkNo && ((state.dok && state.dok.length) || (state.lamp && state.lamp.length))){
+  if(!window.confirm('Kamu mengganti RHK.\n\nFoto dokumentasi dan lampiran dari RHK sebelumnya akan dihapus agar tidak tercampur dengan laporan baru.\n\nLanjutkan?')) return;
+  state.dok = []; state.lamp = [];
+  try{ renderDokGrid(); renderLampList(); }catch(e){}
+}
+rhkEditSnap_ = state.rhkNo;
 goToStep(3);
 renderBSummary();
 p2k2Setup();
