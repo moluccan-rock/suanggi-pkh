@@ -4266,9 +4266,9 @@ function driveTanyaDuplikat_(nama){
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
     ov.innerHTML = '<div style="background:#fff;color:#1f2937;max-width:380px;width:100%;border-radius:14px;padding:18px;font:14px/1.5 system-ui,sans-serif;">' +
       '<b style="font-size:16px;">Laporan ini sudah pernah disimpan</b><p style="margin:8px 0 14px;"></p>' +
-      '<button type="button" data-p="baru" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Simpan sebagai baru</button>' +
-      '<button type="button" data-p="ganti" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;">Ganti yang lama</button>' +
-      '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Lewati simpan ke Drive</button></div>';
+      '<button type="button" data-p="baru" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d !important;color:#1f2937 !important;font:700 15px system-ui,sans-serif;margin-bottom:8px;cursor:pointer;text-shadow:none;">Simpan sebagai baru</button>' +
+      '<button type="button" data-p="ganti" style="width:100%;padding:11px;border:1.5px solid #6b7280;border-radius:10px;background:#fff !important;color:#1f2937 !important;font:600 15px system-ui,sans-serif;margin-bottom:8px;cursor:pointer;text-shadow:none;">Ganti yang lama</button>' +
+      '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent !important;color:#4b5563 !important;font:500 14px system-ui,sans-serif;cursor:pointer;">Lewati simpan ke Drive</button></div>';
     ov.querySelector('p').textContent = nama + '. “Ganti yang lama” memperbarui file itu (versi sebelumnya tetap ada di riwayat versi Google Drive).';
     ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p){ ov.remove(); resolve(p); } });
     document.body.appendChild(ov);
@@ -4379,8 +4379,8 @@ function driveDialogAkun_(g, kerja){
     var judul = kerja ? 'Akun Google berbeda dari akun kerja' : 'Jadikan akun ini akun kerja?';
     ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;">' +
       '<b style="font-size:16px;"></b><p data-i style="margin:10px 0 12px;"></p>' +
-      '<button type="button" data-p="jadikan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;"></button>' +
-      (kerja ? '<button type="button" data-p="pakai" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;"></button>' : '') +
+      '<button type="button" data-p="jadikan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d !important;color:#1f2937 !important;text-shadow:none;font-weight:700;margin-bottom:8px;cursor:pointer;"></button>' +
+      (kerja ? '<button type="button" data-p="pakai" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff !important;color:#1f2937 !important;text-shadow:none;font-weight:600;margin-bottom:8px;cursor:pointer;"></button>' : '') +
       '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal (PDF tetap diunduh)</button></div>';
     ov.querySelector('b').textContent = judul;
     ov.querySelector('[data-i]').textContent = kerja
@@ -4401,8 +4401,8 @@ function driveDialogAkunKerja_(){
     '<p style="margin:10px 0 8px;">Semua laporanmu disimpan ke akun Google ini. Cukup diisi sekali; kamu juga bisa mengubahnya lewat bot Telegram dengan perintah <b>/email</b>.</p>' +
     '<input type="email" data-em placeholder="nama@gmail.com" autocomplete="email" style="width:100%;box-sizing:border-box;padding:10px;border:1.5px solid #9ca3af;border-radius:10px;font-size:14px;margin-bottom:8px;">' +
     '<div data-pesan style="display:none;margin:0 0 8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;"></div>' +
-    '<button type="button" data-p="simpan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Simpan email kerja</button>' +
-    '<button type="button" data-p="pilih" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff;font-weight:600;margin-bottom:8px;cursor:pointer;">Pilih akun Google lain…</button>' +
+    '<button type="button" data-p="simpan" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d !important;color:#1f2937 !important;text-shadow:none;font-weight:700;margin-bottom:8px;cursor:pointer;">Simpan email kerja</button>' +
+    '<button type="button" data-p="pilih" style="width:100%;padding:11px;border:1.5px solid #9ca3af;border-radius:10px;background:#fff !important;color:#1f2937 !important;text-shadow:none;font-weight:600;margin-bottom:8px;cursor:pointer;">Pilih akun Google lain…</button>' +
     '<p style="margin:4px 0 10px;font-size:12px;color:#6b7280;">Folder di akun lama tidak dihapus dan tidak dipindah; pindahkan sendiri di Drive bila perlu. Email ini juga tujuan token dan notifikasi cadangan.</p>' +
     '<button type="button" data-p="tutup" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Tutup</button></div>';
   var inp = ov.querySelector('[data-em]'), pesan = ov.querySelector('[data-pesan]');
@@ -4606,7 +4606,7 @@ function progresKonfirmasi_(jumlah){
     ov.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;';
     ov.innerHTML = '<div class="drive-dlg" style="background:#fff;color:#1f2937;max-width:400px;width:100%;border-radius:14px;padding:18px;font:14px/1.55 system-ui,sans-serif;"><b style="font-size:16px;">Buat link bisa dibuka siapa saja?</b>' +
       '<p style="margin:8px 0 0;" data-i></p><div style="background:#fef3c7;color:#92400e;border-radius:8px;padding:8px 10px;margin:10px 0;font-size:13px;">Laporan mungkin memuat data warga. Jangan bagikan link kepada pihak yang tidak berhak. Kamu bisa menguncinya kembali kapan saja lewat tombol Kunci.</div>' +
-      '<button type="button" data-p="y" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Ya, buat link terbuka</button><button type="button" data-p="n" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal</button></div>';
+      '<button type="button" data-p="y" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d !important;color:#1f2937 !important;text-shadow:none;font-weight:700;margin-bottom:8px;cursor:pointer;">Ya, buat link terbuka</button><button type="button" data-p="n" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Batal</button></div>';
     ov.querySelector('[data-i]').textContent = 'Folder/file ini akan diatur menjadi "siapa saja yang memiliki link dapat melihat" (isi folder ikut terbuka).';
     ov.addEventListener('click', function(e){ var p = e.target && e.target.getAttribute && e.target.getAttribute('data-p'); if(p || e.target === ov){ ov.remove(); resolve(p === 'y'); } });
     document.body.appendChild(ov);
@@ -4736,7 +4736,7 @@ function driveDialogFolder_(){
     '<p style="margin:6px 0;"><b>Yang dibuat sekarang:</b> folder <b>SKP <span data-t></span></b> dan folder bulan berjalan. Folder RHK dibuat otomatis saat laporan pertama disimpan. Jika folder sudah ada, langsung dibuka.</p>' +
     '<p style="margin:6px 0 12px;"><b>Aman:</b> aplikasi hanya bisa melihat folder dan file yang ia buat sendiri, tidak bisa membuka isi Drive lainnya.</p>' +
     '<div data-pesan style="display:none;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;font-size:13px;"></div>' +
-    '<button type="button" data-p="ya" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d;font-weight:700;margin-bottom:8px;cursor:pointer;">Hubungkan Google &amp; buka folder</button>' +
+    '<button type="button" data-p="ya" style="width:100%;padding:11px;border:0;border-radius:10px;background:#fcd34d !important;color:#1f2937 !important;text-shadow:none;font-weight:700;margin-bottom:8px;cursor:pointer;">Hubungkan Google &amp; buka folder</button>' +
     '<button type="button" data-p="batal" style="width:100%;padding:9px;border:0;background:transparent;color:#6b7280;cursor:pointer;">Nanti saja</button></div>';
   ov.querySelector('[data-t]').textContent = driveTahunIni_();
   var pesan = ov.querySelector('[data-pesan]'), tombol = ov.querySelector('[data-p=ya]');
