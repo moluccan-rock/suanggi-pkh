@@ -202,7 +202,7 @@ bulan:["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","Septe
 umum:"", maksud:"", ruang:"", pendahuluanTouched:false,
 dasar:["Undang-Undang Nomor 13 Tahun 2011 tentang Penanganan Fakir Miskin.","Peraturan Menteri Sosial Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.","Peraturan Menteri Sosial Nomor 8 Tahun 2022 tentang Tata Naskah Dinas di Lingkungan Kementerian Sosial."],
 bUraian:"", hasil:"", kesimpulan:"", saran:"", penutup:"", kegiatanTouched:false,
-ttd:null, ttdMode:'gambar', qr:{width:80,height:80,offsetX:0,offsetY:0}, dok:[], lamp:[],
+ttd:null, ttdMode:'gambar', qr:{width:128,height:128,offsetX:0,offsetY:0,hp:false,folderId:''}, dok:[], lamp:[],
 p2k2:{noUrut:'',noKode:'',desa:'',kec:'',jenisKab:'Kota',kab:'',prov:'',tglKegiatan:'',jamMulai:'',jamSelesai:'',tempat:'',pemateriSaya:true,pemateriLain:[],materi:'',modul:'',hadir:'',sakit:'',alpa:'',rangkuman:''}
 };
 // Salinan bersih nilai awal 'state' — dipakai untuk reset total saat logout
@@ -1549,6 +1549,7 @@ document.addEventListener('touchend', onEnd);
 
 /* =================== TTD: 3 PILIHAN (tanpa / gambar / QR verifikasi) =================== */
 var VERIF_URL = 'https://moluccan-rock.github.io/suanggi-pkh/verifikasi.html';
+var INFO_URL = 'https://moluccan-rock.github.io/suanggi-pkh/info.html';
 var qrCache_ = { teks: '', url: '' };
 /* Objek tanda tangan yang sedang aktif (untuk pratinjau, geser, ubah ukuran). null = tanpa TTD. */
 function ttdAktif_(){
@@ -1565,7 +1566,7 @@ function ttdAktif_(){
 function qrBuatGambar_(teks){
   try{
     if(!window.qrcode) return '';
-    const q = window.qrcode(0, 'M'); q.addData(teks); q.make();
+    const q = window.qrcode(0, 'L'); q.addData(teks); q.make();
     const n = q.getModuleCount(), sel = 8, m = 2, px = (n + 2 * m) * sel;
     const c = document.createElement('canvas'); c.width = px; c.height = px;
     const g = c.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, px, px); g.fillStyle = '#000000';
@@ -1604,10 +1605,13 @@ function qrIsiTeks_(){
   const u = currentUser || {};
   const item = getSelectedRhk();
   const jab = (JABATAN_META[state.jabatan] || {}).label || state.jabatan || '';
-  const wil = [u.kabkota, u.provinsi].filter(Boolean).join(', ');
   const n = new Date(), tgl = ('0' + n.getDate()).slice(-2) + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + n.getFullYear();
-  return ['e-SUANGGI PKH', String(u.nama || '').toUpperCase(), 'NIP ' + (u.nip || ''), jab, wil,
-          (state.bulan || '') + ' ' + (state.tahun || '') + (item ? ' - RHK ' + item.no : ''), 'Dibuat ' + tgl].filter(Boolean).join('\n');
+  const bln = Math.max(0, DRIVE_BULAN.indexOf(state.bulan));
+  const data = [1, String(u.nama || '').toUpperCase(), String(u.nip || ''), jab, '',
+                String(u.kabkota || ''), String(u.provinsi || ''), parseInt(state.tahun, 10) || n.getFullYear(), bln, item ? item.no : 0, tgl, state.qr.folderId || ''];
+  let b64 = '';
+  try{ b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }catch(e){ b64 = ''; }
+  return INFO_URL + '#' + b64;
 }
 /* Dipanggil sebelum PDF dibuat bila mode QR: cukup memastikan pustaka QR sudah dimuat (tanpa server). */
 async function qrSiapkanUntukPdf_(){
@@ -3335,7 +3339,7 @@ const previewModalOverlay = document.getElementById('previewModalOverlay');
 const previewModalBody = document.getElementById('previewModalBody');
 function openPreviewModal(){
 window.__pdfBlobModal = null;   // PDF sementara dari pratinjau sebelumnya dibuang
-qrCache_ = { teks: '', url: '' };
+qrCache_ = { teks: '', url: '' }; state.qr.folderId = ''; window.__pdfBlobFolder = '';
 sinkronBulanTahun();
 try{ driveSiapkanOpsi_(); }catch(eO){}
 renderPreview(); // pastikan pratinjau memakai data terbaru
@@ -3575,13 +3579,29 @@ async function doPrintAsync(mode){
   const batasPdf = (mode === 'drive') ? 45 : 92;     // persen saat PDF selesai dibuat
   window.__pdfProg = function(i, n){ gerbangTahap_(1, 6 + (batasPdf - 6) * (i / n), 6 + (batasPdf - 6) * ((i + 1) / n)); gerbangPersen_(6 + (batasPdf - 6) * (i / n)); };
   try{
+    // Mode QR + Drive: siapkan folder tujuan DULU agar tautan folder ikut tertanam di QR
+    let pra = null;
+    if(mode === 'drive' && state.ttdMode === 'qr'){
+      try{
+        gerbangTahap_(0, 0, 6);
+        await driveP;
+        if(!(await driveAkunPastikan_())){ gerbangGagal_('Tidak disimpan ke Drive karena akun Google belum sesuai akun kerja.', function(){ doPrintAsync('drive'); }); return; }
+        pra = await driveSiapkanFolder_(driveRencana);
+        state.qr.folderId = pra.idRhk; qrCache_ = { teks: '', url: '' };
+      }catch(eP){
+        var mp = String((eP && eP.message) || 'kendala');
+        if(/popup|access_denied|izin|ditolak|closed|blocked/i.test(mp)) mp = 'Izin Google belum diberikan. Pastikan jendela izin tidak diblokir, lalu coba lagi.';
+        gerbangGagal_(mp.slice(0, 140), function(){ doPrintAsync('drive'); }); return;
+      }
+    }
     let blob = window.__pdfBlobModal || null;
+    if(blob && pra && window.__pdfBlobFolder !== pra.idRhk) blob = null;   // PDF lama belum memuat tautan folder: buat ulang
     const dariCache = !!blob;
     if(!blob){
       gerbangTahap_(0, 0, 6);
       blob = await buatPdfBlob_(mode, null);
       if(!blob){ gerbangTutup_(); return; }
-      window.__pdfBlobModal = blob;
+      window.__pdfBlobModal = blob; window.__pdfBlobFolder = state.qr.folderId || '';
     } else { gerbangTahap_(1, batasPdf, batasPdf + 1); gerbangPersen_(batasPdf); }
     if(mode === 'unduh'){
       gerbangTahap_(2, 92, 99);
@@ -3594,7 +3614,7 @@ async function doPrintAsync(mode){
       await driveP;
       const akunOk = await driveAkunPastikan_();
       if(!akunOk){ gerbangGagal_('Tidak disimpan ke Drive karena akun Google belum sesuai akun kerja.', function(){ doPrintAsync('drive'); }); return; }
-      const hasil = await driveSimpan_(blob, driveRencana);
+      const hasil = await driveSimpan_(blob, driveRencana, pra);
       if(hasil){
         driveIngatFolder_(hasil.idTahun);
         qrCatatTujuan_(hasil);
@@ -4268,11 +4288,20 @@ function driveUnggahXhr_(url, metode, header, body){
     x.send(body);
   });
 }
-function driveSimpan_(blob, rencana){
+/* Siapkan (cari/buat) folder SKP > Bulan > RHK dan kembalikan ID-nya. */
+function driveSiapkanFolder_(rencana){
+  var idTahun, idBulan;
+  return driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; return driveFolder_(rencana.folderBulan, idTahun); })
+  .then(function(id){ idBulan = id; return driveFolder_(rencana.folderRhk, idBulan); })
+  .then(function(id){ return { idTahun: idTahun, idBulan: idBulan, idRhk: id }; });
+}
+function driveSimpan_(blob, rencana, pra){
   var idTahun, idBulan, idRhk;
   try{ gerbangTahap_(3, 55, 74); }catch(eG){}
-  return driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; try{ gerbangPersen_(62); }catch(eG){} return driveFolder_(rencana.folderBulan, idTahun); })
-  .then(function(id){ idBulan = id; try{ gerbangPersen_(68); }catch(eG){} return driveFolder_(rencana.folderRhk, idBulan); })
+  var awal = pra ? Promise.resolve(pra.idRhk).then(function(id){ idTahun = pra.idTahun; idBulan = pra.idBulan; return id; })
+    : driveFolder_(rencana.folderTahun, 'root').then(function(id){ idTahun = id; try{ gerbangPersen_(62); }catch(eG){} return driveFolder_(rencana.folderBulan, idTahun); })
+      .then(function(id){ idBulan = id; try{ gerbangPersen_(68); }catch(eG){} return driveFolder_(rencana.folderRhk, idBulan); });
+  return awal
   .then(function(id){
     idRhk = id; try{ gerbangPersen_(74); }catch(eG){}
     var q = "'" + idRhk + "' in parents and trashed=false and mimeType='application/pdf'";

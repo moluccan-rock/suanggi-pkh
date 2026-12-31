@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Identitas Dokumen · e-SUANGGI</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#2563eb;--wa:#16a34a;--tg:#0284c7;--soft:#f1f5f9}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#151e2f;--ink:#e8eef8;--mut:#93a3b8;--line:#25324a;--pri:#60a5fa;--soft:#1b2740}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.card{width:100%;max-width:420px;background:var(--card);border-radius:20px;box-shadow:0 10px 40px rgba(15,23,42,.18);overflow:hidden}
+.hd{padding:18px 20px;background:linear-gradient(135deg,#1d4ed8,#2563eb 60%,#0ea5e9);color:#fff}
+.hd small{opacity:.85;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.hd h1{margin:4px 0 2px;font-size:19px;line-height:1.25}
+.hd .nip{font-size:13px;opacity:.92}
+.bd{padding:14px 20px 18px}
+.row{padding:9px 0;border-bottom:1px solid var(--line)}
+.row:last-of-type{border-bottom:0}
+.lb{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.vl{font-weight:600;margin-top:1px;word-break:break-word}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+a.b{flex:1;min-width:120px;text-align:center;text-decoration:none;color:#fff;font-weight:600;font-size:14px;padding:10px 12px;border-radius:12px}
+a.wa{background:var(--wa)} a.tg{background:var(--tg)} a.dr{background:var(--pri);display:block;margin-top:8px}
+.path{font-size:13px;background:var(--soft);border-radius:10px;padding:8px 10px;margin-top:4px;word-break:break-word}
+.note{font-size:11.5px;color:var(--mut);margin-top:6px}
+.ft{padding:12px 20px 16px;font-size:11px;color:var(--mut);background:var(--soft)}
+.err{padding:28px 20px;text-align:center}
+</style>
+</head>
+<body>
+<div class="card" id="card"><div class="err">Memuat…</div></div>
+<script>
+(function(){
+  var BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  var card=document.getElementById('card');
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function gagal(){card.innerHTML='<div class="err"><b>Data tidak terbaca</b><div class="note">Pindai ulang QR dari dokumen e-SUANGGI.</div></div>';}
+  var d;
+  try{
+    var h=(location.hash||'').replace(/^#/,'');
+    if(!h) return gagal();
+    h=h.replace(/-/g,'+').replace(/_/g,'/'); while(h.length%4) h+='=';
+    d=JSON.parse(decodeURIComponent(escape(atob(h))));
+    if(!Array.isArray(d)||d[0]!==1) return gagal();
+  }catch(e){ return gagal(); }
+  var nama=d[1],nip=d[2],jab=d[3],hp=String(d[4]||'').replace(/[^0-9+]/g,''),kab=d[5],prov=d[6],thn=d[7],bln=parseInt(d[8],10)||0,rhk=d[9],tgl=d[10],fid=String(d[11]||'').replace(/[^A-Za-z0-9_-]/g,'');
+  var wil=[kab,prov].filter(Boolean).join(', ');
+  var nn=('0'+(bln+1)).slice(-2), namaBln=BLN[bln]||'';
+  var intl=''; if(hp){ intl=hp.charAt(0)==='+'?hp.slice(1):(hp.charAt(0)==='0'?'62'+hp.slice(1):(hp.slice(0,2)==='62'?hp:'62'+hp)); }
+  var x='<div class="hd"><small>Identitas Dokumen · e-SUANGGI</small><h1>'+esc(nama)+'</h1><div class="nip">NIP '+esc(nip)+'</div></div><div class="bd">';
+  x+='<div class="row"><div class="lb">Jabatan</div><div class="vl">'+esc(jab)+'</div></div>';
+  if(wil) x+='<div class="row"><div class="lb">Wilayah</div><div class="vl">'+esc(wil)+'</div></div>';
+  x+='<div class="row"><div class="lb">Laporan</div><div class="vl">'+esc(namaBln)+' '+esc(thn)+(rhk?' · RHK '+esc(rhk):'')+'</div>'+(tgl?'<div class="note">Dibuat '+esc(tgl)+'</div>':'')+'</div>';
+  x+='<div class="row"><div class="lb">Lokasi dokumen di Google Drive</div>';
+  if(fid){
+    x+='<div class="path">Google Drive › SKP '+esc(thn)+' › '+nn+' '+esc(namaBln)+' › RHK '+esc(rhk)+'</div><a class="b dr" href="https://drive.google.com/drive/folders/'+esc(fid)+'" rel="noopener">📂 Buka lokasi di Google Drive</a><div class="note">Jika diminta akses, hubungi pemilik dokumen agar folder dibagikan.</div>';
+  } else {
+    x+='<div class="vl" style="font-weight:500">Tidak disimpan ke Drive (diunduh langsung).</div>';
+  }
+  x+='</div></div><div class="ft">Data dibaca langsung dari QR, tidak dikirim ke server mana pun. QR ini identitas dokumen, bukan tanda tangan elektronik resmi.</div>';
+  card.innerHTML=x;
+})();
+</script>
+</body>
+</html>
