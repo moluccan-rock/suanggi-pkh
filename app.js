@@ -202,7 +202,7 @@ bulan:["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","Septe
 umum:"", maksud:"", ruang:"", pendahuluanTouched:false,
 dasar:["Undang-Undang Nomor 13 Tahun 2011 tentang Penanganan Fakir Miskin.","Peraturan Menteri Sosial Nomor 8 Tahun 2026 tentang Program Keluarga Harapan.","Peraturan Menteri Sosial Nomor 8 Tahun 2022 tentang Tata Naskah Dinas di Lingkungan Kementerian Sosial."],
 bUraian:"", hasil:"", kesimpulan:"", saran:"", penutup:"", kegiatanTouched:false,
-ttd:null, ttdMode:'gambar', qr:{width:150,height:150,offsetX:0,offsetY:0,hp:false,folderId:''}, dok:[], lamp:[],
+ttd:null, ttdMode:'gambar', qr:{width:96,height:96,offsetX:0,offsetY:0,hp:false,folderId:''}, dok:[], lamp:[],
 p2k2:{noUrut:'',noKode:'',desa:'',kec:'',jenisKab:'Kota',kab:'',prov:'',tglKegiatan:'',jamMulai:'',jamSelesai:'',tempat:'',pemateriSaya:true,pemateriLain:[],materi:'',modul:'',hadir:'',sakit:'',alpa:'',rangkuman:''}
 };
 // Salinan bersih nilai awal 'state' — dipakai untuk reset total saat logout
@@ -1609,8 +1609,7 @@ function qrIsiTeks_(){
   const n = new Date(), tgl = ('0' + n.getDate()).slice(-2) + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + n.getFullYear();
   const bln = Math.max(0, DRIVE_BULAN.indexOf(state.bulan));
   const data = [1, String(u.nama || '').toUpperCase(), String(u.nip || ''), jab, '',
-                String(u.kabkota || ''), String(u.provinsi || ''), parseInt(state.tahun, 10) || n.getFullYear(), bln, item ? item.no : 0, tgl, state.qr.folderId || '',
-                qrPotong_(item ? item.rhk : '', 60), '', namaFilePdf().replace(/\.pdf$/i, '')];
+                String(u.kabkota || ''), String(u.provinsi || ''), parseInt(state.tahun, 10) || n.getFullYear(), bln, item ? item.no : 0, tgl, state.qr.folderId || ''];
   let b64 = '';
   try{ b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }catch(e){ b64 = ''; }
   return INFO_URL + '#' + b64;
